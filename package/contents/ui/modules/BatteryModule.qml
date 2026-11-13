@@ -1,9 +1,9 @@
 import QtQuick
-import org.kde.plasma.private.battery as BatteryModel
 
 /*
  * BatteryModule.qml
  * Battery percentage, charging status and AC power detection.
+ * Fixes BUG-040: Removed dead private.battery import.
  */
 BaseModule {
     id: batMod
@@ -22,4 +22,3 @@ BaseModule {
         }
     }
 }
-

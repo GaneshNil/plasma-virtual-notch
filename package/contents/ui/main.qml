@@ -57,13 +57,13 @@ PlasmoidItem {
     readonly property bool rimGlowEnabled: Plasmoid.configuration.rimGlowEnabled !== undefined ? Plasmoid.configuration.rimGlowEnabled : true
     readonly property real customBackgroundOpacity: Plasmoid.configuration.customBackgroundOpacity !== undefined ? Plasmoid.configuration.customBackgroundOpacity : 1.0
 
-    // ---------- Geometry (Configurable) ----------
-    readonly property int notchW: Plasmoid.configuration.notchWidth || 250
-    readonly property int notchH: Plasmoid.configuration.notchHeight || 32
-    readonly property int cardW: Plasmoid.configuration.cardWidth || 380
-    readonly property int fillet: Plasmoid.configuration.filletRadius || 10
-    readonly property int notchCornerRadius: Plasmoid.configuration.notchCornerRadius || 14
-    readonly property int cardCornerRadius: Plasmoid.configuration.cardCornerRadius || 26
+    // ---------- Geometry (Configurable) (Fix BUG-032: Allow 0 value) ----------
+    readonly property int notchW: Plasmoid.configuration.notchWidth !== undefined ? Plasmoid.configuration.notchWidth : 250
+    readonly property int notchH: Plasmoid.configuration.notchHeight !== undefined ? Plasmoid.configuration.notchHeight : 32
+    readonly property int cardW: Plasmoid.configuration.cardWidth !== undefined ? Plasmoid.configuration.cardWidth : 380
+    readonly property int fillet: Plasmoid.configuration.filletRadius !== undefined ? Plasmoid.configuration.filletRadius : 10
+    readonly property int notchCornerRadius: Plasmoid.configuration.notchCornerRadius !== undefined ? Plasmoid.configuration.notchCornerRadius : 14
+    readonly property int cardCornerRadius: Plasmoid.configuration.cardCornerRadius !== undefined ? Plasmoid.configuration.cardCornerRadius : 26
 
     // ---------- Feature Switches ----------
     readonly property bool enableMedia: Plasmoid.configuration.enableMedia !== undefined ? Plasmoid.configuration.enableMedia : true
@@ -79,26 +79,18 @@ PlasmoidItem {
     readonly property bool enableWeather: Plasmoid.configuration.enableWeather !== undefined ? Plasmoid.configuration.enableWeather : true
     readonly property bool slideAwayEnabled: Plasmoid.configuration.slideAwayEnabled !== undefined ? Plasmoid.configuration.slideAwayEnabled : true
 
-    // ---------- State ----------
-    property var micApps: []
-    readonly property bool micActive: enableMicrophone && micApps.length > 0
+    // ---------- State (Delegated to specialized modules) ----------
+    readonly property var micApps: micModule ? micModule.activeApps : []
+    readonly property bool micActive: enableMicrophone && !!micModule && micModule.isMicInUse
     readonly property int hoverLevel: Plasmoid.configuration.hover
     property bool open: false
     readonly property bool wantStats: open && enableSystemMonitor
 
-    // Media (MPRIS)
-    Mpris.Mpris2Model { id: mpris }
-    readonly property var player: enableMedia ? mpris.currentPlayer : null
-    readonly property bool playing: enableMedia && !!player && player.playbackStatus === Mpris.PlaybackStatus.Playing
-    readonly property string trackTitle: player ? (player.track || "") : ""
-    readonly property string trackArtist: player ? (player.artist || "") : ""
-
-    // Trigger activity pulse on track change
-    onTrackTitleChanged: {
-        if (trackTitle !== "" && enableMedia) {
-            eventQueue.postEvent("media", trackTitle + (trackArtist ? " - " + trackArtist : ""), 1, 3200, cPink);
-        }
-    }
+    // Media (MPRIS) delegated to MediaModule (BUG-021 fix: eliminate duplicate model & events)
+    readonly property var player: mediaModule ? mediaModule.player : null
+    readonly property bool playing: enableMedia && !!mediaModule && mediaModule.isPlaying
+    readonly property string trackTitle: mediaModule ? mediaModule.trackTitle : ""
+    readonly property string trackArtist: mediaModule ? mediaModule.trackArtist : ""
 
     // ---------- Hosting Applet (Invisible in panel) ----------
     preferredRepresentation: compactRepresentation
@@ -125,61 +117,6 @@ PlasmoidItem {
         else { dwell.stop(); open = false; }
     }
 
-    // ---------- Microphone Detection (PipeWire/PulseAudio) ----------
-    readonly property var ignoreRe: /easyeffects|pulseeffects|cava|pavucontrol|plasma|kmix|speech-dispatcher|xdg-desktop-portal/i
-    Instantiator {
-        id: sourceInst
-        active: root.enableMicrophone
-        model: Vol.SourceModel {}
-        delegate: QtObject { readonly property var obj: model.PulseObject }
-        onObjectAdded: Qt.callLater(root.recompute)
-        onObjectRemoved: Qt.callLater(root.recompute)
-    }
-    Instantiator {
-        id: outInst
-        active: root.enableMicrophone
-        model: Vol.SourceOutputModel {}
-        delegate: QtObject {
-            readonly property var obj: model.PulseObject
-            readonly property bool corked: obj ? obj.corked : true
-            readonly property int dev: obj ? obj.deviceIndex : -1
-            onCorkedChanged: Qt.callLater(root.recompute)
-            onDevChanged: Qt.callLater(root.recompute)
-        }
-        onObjectAdded: Qt.callLater(root.recompute)
-        onObjectRemoved: Qt.callLater(root.recompute)
-    }
-    function appName(o) {
-        const p = o.properties || {};
-        return (o.client && o.client.name) || p["application.name"] || p["node.name"] || o.name || "App";
-    }
-    function recompute() {
-        if (!enableMicrophone) { micApps = []; return; }
-        const monitors = {};
-        for (let i = 0; i < sourceInst.count; i++) {
-            const s = sourceInst.objectAt(i);
-            if (s && s.obj && String(s.obj.name).endsWith(".monitor")) monitors[s.obj.index] = true;
-        }
-        const apps = [];
-        for (let i = 0; i < outInst.count; i++) {
-            const d = outInst.objectAt(i);
-            if (!d || !d.obj) continue;
-            const o = d.obj;
-            if (o.virtualStream || o.corked || monitors[o.deviceIndex]) continue;
-            const p = o.properties || {};
-            const n = appName(o);
-            if (ignoreRe.test(n) || ignoreRe.test(p["application.process.binary"] || "")) continue;
-            if (apps.indexOf(n) < 0) apps.push(n);
-        }
-        if (apps.join("|") !== micApps.join("|")) {
-            console.info("virtual-notch mic:", apps.length ? apps.join(", ") : "off");
-            if (apps.length > 0 && micApps.length === 0) {
-                eventQueue.postEvent("microphone", "Mic active: " + apps.join(", "), 3, 4000, cMic);
-            }
-        }
-        micApps = apps;
-    }
-
     // ---------- Hardware Sensors (ksystemstats) ----------
     readonly property string gpuBase: Plasmoid.configuration.gpuSensor || ""
     readonly property string batBase: Plasmoid.configuration.batterySensor || ""
@@ -196,26 +133,32 @@ PlasmoidItem {
     Sensors.Sensor { id: gpuUse;   sensorId: root.gpuBase ? root.gpuBase + "/usage" : ""; updateRateLimit: 1500; enabled: root.wantStats && root.hasGpu }
     Sensors.Sensor { id: ramUsed;  sensorId: "memory/physical/used"; updateRateLimit: 1500; enabled: root.wantStats }
     Sensors.Sensor { id: ramPct;   sensorId: "memory/physical/usedPercent"; updateRateLimit: 1500; enabled: root.wantStats }
-    Sensors.Sensor { id: batPct;   sensorId: root.batBase ? root.batBase + "/chargePercentage" : ""; updateRateLimit: 1500; enabled: root.wantStats && root.hasBattery }
-    Sensors.Sensor { id: batRate;  sensorId: root.batBase ? root.batBase + "/chargeRate" : ""; updateRateLimit: 1500; enabled: root.wantStats && root.hasBattery }
+    // Fix BUG-023: Enable battery sensors whenever battery indicator or stats tab is requested
+    Sensors.Sensor { id: batPct;   sensorId: root.batBase ? root.batBase + "/chargePercentage" : ""; updateRateLimit: 1500; enabled: root.hasBattery && (root.wantStats || root.enableBattery) }
+    Sensors.Sensor { id: batRate;  sensorId: root.batBase ? root.batBase + "/chargeRate" : ""; updateRateLimit: 1500; enabled: root.hasBattery && (root.wantStats || root.enableBattery) }
     Sensors.Sensor { id: fan;      sensorId: root.fanId; updateRateLimit: 1500; enabled: root.wantStats && root.hasFan }
     Sensors.Sensor { id: ssdTemp;  sensorId: root.ssdId; updateRateLimit: 1500; enabled: root.wantStats && root.hasSsd }
     Sensors.Sensor { id: uptime;   sensorId: "os/system/uptime"; updateRateLimit: 1500; enabled: root.wantStats }
 
-    function num(s) { const v = Number(s.value); return isNaN(v) ? 0 : v; }
-    readonly property real v_cpuTemp: num(cpuTemp)
-    readonly property real v_cpuUse: num(cpuUse)
-    readonly property real v_gpuTemp: num(gpuTemp)
-    readonly property real v_gpuUse: num(gpuUse)
-    readonly property real v_ramUsed: num(ramUsed)
-    readonly property real v_ramPct: num(ramPct)
-    readonly property real v_batPct: num(batPct)
-    readonly property real v_batRate: num(batRate)
-    readonly property real v_fan: num(fan)
-    readonly property real v_ssdTemp: num(ssdTemp)
-    readonly property real v_uptime: num(uptime)
+    // Fix BUG-031: Never fabricate 0 for missing or unreadable sensors; return null
+    function num(s) {
+        if (!s || !s.enabled) return null;
+        const v = Number(s.value);
+        return isNaN(v) ? null : v;
+    }
+    readonly property var v_cpuTemp: num(cpuTemp)
+    readonly property var v_cpuUse: num(cpuUse)
+    readonly property var v_gpuTemp: num(gpuTemp)
+    readonly property var v_gpuUse: num(gpuUse)
+    readonly property var v_ramUsed: num(ramUsed)
+    readonly property var v_ramPct: num(ramPct)
+    readonly property var v_batPct: num(batPct)
+    readonly property var v_batRate: num(batRate)
+    readonly property var v_fan: num(fan)
+    readonly property var v_ssdTemp: num(ssdTemp)
+    readonly property var v_uptime: num(uptime)
 
-    // ---------- Weather (Open-Meteo) ----------
+    // ---------- Weather (Open-Meteo with Exponential Backoff BUG-041) ----------
     readonly property string weatherCity: Plasmoid.configuration.weatherCity || ""
     property real wLat: NaN
     property real wLon: NaN
@@ -224,6 +167,9 @@ PlasmoidItem {
     property bool weatherDay: true
     readonly property bool weatherOk: enableWeather && weatherCity !== "" && !isNaN(weatherTemp)
     readonly property string weatherIcon: weatherIconFor(weatherCode, weatherDay)
+    property int weatherRetryMs: 60000
+    property double lastWeatherSuccessTime: 0
+
     function weatherIconFor(c, day) {
         if (c < 0) return "";
         if (c === 0) return day ? "weather-clear" : "weather-clear-night";
@@ -244,11 +190,22 @@ PlasmoidItem {
             weatherBusy = false;
             let data = null;
             if (x.status === 200) { try { data = JSON.parse(x.responseText); } catch (e) {} }
-            if (data) ok(data); else weatherRetry.restart();
+            if (data) {
+                weatherRetryMs = 60000;
+                lastWeatherSuccessTime = Date.now();
+                ok(data);
+            } else {
+                scheduleWeatherRetry();
+            }
         };
         x.timeout = 15000;
         x.open("GET", url);
         x.send();
+    }
+    function scheduleWeatherRetry() {
+        weatherRetryMs = Math.min(weatherRetryMs * 2, 900000); // Backoff up to 15m
+        weatherRetry.interval = weatherRetryMs;
+        weatherRetry.restart();
     }
     function refreshWeather() {
         if (!enableWeather || weatherCity === "" || weatherBusy) return;
@@ -262,23 +219,23 @@ PlasmoidItem {
             return;
         }
         getJson("https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&latitude=" + wLat + "&longitude=" + wLon, function (d) {
-            if (!d.current) { weatherRetry.restart(); return; }
+            if (!d.current) { scheduleWeatherRetry(); return; }
             weatherTemp = d.current.temperature_2m;
             weatherCode = d.current.weather_code;
             weatherDay = d.current.is_day === 1;
             console.info("virtual-notch weather:", weatherCity, weatherTemp + "°C", "code", weatherCode, "->", weatherIcon);
         });
     }
-    onWeatherCityChanged: { wLat = NaN; wLon = NaN; weatherTemp = NaN; weatherCode = -1; Qt.callLater(refreshWeather); }
+    onWeatherCityChanged: { wLat = NaN; wLon = NaN; weatherTemp = NaN; weatherCode = -1; weatherRetryMs = 60000; Qt.callLater(refreshWeather); }
     Timer {
         interval: 15 * 60 * 1000; repeat: true; triggeredOnStart: true
         running: root.enableWeather && root.weatherCity !== ""
         onTriggered: Qt.callLater(root.refreshWeather)
     }
-    Timer { id: weatherRetry; interval: 60 * 1000; onTriggered: root.refreshWeather() }
+    Timer { id: weatherRetry; interval: 60000; onTriggered: root.refreshWeather() }
 
-    function tempColor(t) { return t >= 80 ? cHot : t >= 62 ? cWarn : cGood; }
-    function loadColor(p) { return p >= 85 ? cHot : p >= 60 ? cWarn : cAccent; }
+    function tempColor(t) { return (t !== null && t >= 80) ? cHot : (t !== null && t >= 62) ? cWarn : cGood; }
+    function loadColor(p) { return (p !== null && p >= 85) ? cHot : (p !== null && p >= 60) ? cWarn : cAccent; }
 
     // =====================================================================
     //  LayerShell Overlay Window

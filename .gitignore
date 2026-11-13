@@ -4,6 +4,10 @@
 .DS_Store
 .idea/
 .vscode/
+# Python
+__pycache__/
+*.py[cod]
+
 # local build or render scratch
 build/
 *.log

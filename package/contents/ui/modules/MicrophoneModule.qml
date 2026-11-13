@@ -14,7 +14,9 @@ BaseModule {
     property var activeApps: []
     readonly property bool isMicInUse: moduleEnabled && activeApps.length > 0
 
-    readonly property var ignoreRe: /easyeffects|pulseeffects|cava|pavucontrol|plasma|kmix|speech-dispatcher|xdg-desktop-portal/i
+    // Fix BUG-047: Anchor plasma to specific background services instead of bare word 'plasma'
+    readonly property var ignoreRe: /^plasma-pa$|^plasmashell$|easyeffects|pulseeffects|cava|pavucontrol|kmix|speech-dispatcher|xdg-desktop-portal/i
+    readonly property var ignoreBinRe: /\/(plasmashell|plasma-pa|easyeffects|pavucontrol|kmix)$/i
 
     Instantiator {
         id: sourceInst
@@ -60,7 +62,7 @@ BaseModule {
             if (o.virtualStream || o.corked || monitors[o.deviceIndex]) continue;
             const p = o.properties || {};
             const n = appName(o);
-            if (ignoreRe.test(n) || ignoreRe.test(p["application.process.binary"] || "")) continue;
+            if (ignoreRe.test(n) || ignoreBinRe.test(p["application.process.binary"] || "")) continue;
             if (apps.indexOf(n) < 0) apps.push(n);
         }
 

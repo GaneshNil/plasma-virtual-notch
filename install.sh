@@ -24,13 +24,30 @@ warn() { printf '\033[1;33m !!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m xx\033[0m %s\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- checks
-for c in kpackagetool6 kwriteconfig6 busctl; do
-    command -v "$c" >/dev/null || die "'$c' not found. Virtual Notch needs KDE Plasma 6 (and systemd's busctl)."
+for c in kpackagetool6 kwriteconfig6 busctl python3 systemctl; do
+    command -v "$c" >/dev/null || die "'$c' not found. Virtual Notch needs KDE Plasma 6, Python 3, and systemd."
 done
+
+python3 -c "import dbus" 2>/dev/null || warn "python3-dbus not installed. Dynamic Island control bridge features may be limited."
+
 busctl --user status org.kde.plasmashell >/dev/null 2>&1 \
     || die "Plasma isn't running. Run this from inside your Plasma session (not over SSH/TTY)."
 [ "${XDG_SESSION_TYPE:-}" = "wayland" ] \
     || warn "This doesn't look like a Wayland session. The notch overlay only works on Plasma Wayland."
+
+# Early check: ensure widgets are not locked before doing changes (BUG-043 fix)
+CHECK_LOCK_JS="if (locked) { print('LOCKED'); } else { print('UNLOCKED'); }"
+LOCK_STATUS="$(busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$CHECK_LOCK_JS" 2>&1 || true)"
+if [[ "$LOCK_STATUS" == *LOCKED* ]]; then
+    die "Your desktop widgets are locked. Unlock them (right-click desktop → Unlock Widgets) and re-run."
+fi
+
+# ---------------------------------------------------------------- sync backend into package (BUG-014 fix)
+say "Preparing package bundle"
+mkdir -p "$HERE/package/backend"
+cp -f "$HERE/backend/control_bridge.py" "$HERE/package/backend/"
+chmod +x "$HERE/package/backend/control_bridge.py"
+chmod +x "$HERE/backend/control_bridge.py"
 
 # ---------------------------------------------------------------- install packages
 say "Installing / upgrading the widget package"
@@ -53,6 +70,14 @@ if ! busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting isScriptL
     busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss "$SCRIPT/contents/code/main.js" "$KWIN_ID" >/dev/null 2>&1 || true
     busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting start >/dev/null 2>&1 || true
 fi
+
+# ---------------------------------------------------------------- install bridge service (BUG-008 fix)
+say "Configuring background bridge service"
+SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+mkdir -p "$SYSTEMD_USER_DIR"
+cp -f "$HERE/backend/virtualnotch-bridge.service" "$SYSTEMD_USER_DIR/"
+systemctl --user daemon-reload
+systemctl --user enable --now virtualnotch-bridge.service || warn "Could not enable virtualnotch-bridge.service"
 
 # ---------------------------------------------------------------- detect sensors
 say "Detecting hardware sensors"
@@ -93,7 +118,8 @@ case "$OUT" in
 esac
 
 say "Virtual Notch Dynamic Island is active!"
-echo "    • Right-click the widget in your panel to open graphical settings (Geometry, Colors, Modules)"
-echo "    • Push cursor to top edge above the notch → expands to dashboard card"
+echo "    • Push cursor to top screen edge above notch → expands to dashboard card"
+echo "    • Right-click the widget in your panel for graphical settings"
+echo "    • 4 Tabs: Stats, Media, Controls, Wallpapers"
 echo "    • Media track changes, mic usage and notifications pulse the island automatically"
 echo "    • Uninstall any time with ./uninstall.sh"

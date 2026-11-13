@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Shapes
 import QtQuick.Effects
 import org.kde.kirigami as Kirigami
@@ -194,8 +195,8 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: 200 } }
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: n.tempColor(n.v_cpuTemp) }
                     Text {
-                        text: n.v_cpuTemp > 0 ? Math.round(n.v_cpuTemp) + "°" : "--°"
-                        color: n.cText; font.family: n.monoFont; font.pixelSize: 12; font.weight: Font.Medium
+                        text: (n.v_cpuTemp !== null && n.v_cpuTemp > 0) ? Math.round(n.v_cpuTemp) + "°" : "--°"
+                        color: n.v_cpuTemp !== null ? n.cText : n.cDim; font.family: n.monoFont; font.pixelSize: 12; font.weight: Font.Medium
                     }
                 }
             }
@@ -235,6 +236,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: n.eventQueue ? n.eventQueue.activeReason : ""
+                    textFormat: Text.PlainText
                     color: n.cText
                     font.family: n.monoFont
                     font.pixelSize: 12

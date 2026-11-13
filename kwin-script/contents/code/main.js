@@ -8,7 +8,9 @@
 const NOTCH_W = 260, NOTCH_H = 34;
 const NEAR_X = 30, NEAR_Y = 14;   // extra margin so it moves away just before you reach it
 const EDGE = 1;                   // top-edge hot zone height (px)
-const CARD_W = 390, CARD_H = 470;
+// Expanded card hot zone: covers standard stats/media/controls card (390px)
+// as well as the 4-column wallpaper gallery (560px) and custom configured widths.
+const CARD_W = 580, CARD_H = 560;
 let level = 0;
 
 function send(v) {

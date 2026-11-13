@@ -224,7 +224,18 @@ Item {
                     width: 32; height: 32
                 }
                 Text {
-                    text: searchInput.text ? "No wallpapers matching \"" + searchInput.text + "\"" : "Loading wallpapers..."
+                    text: {
+                        if (!wallView.n || !wallView.n.backendBridge || !wallView.n.backendBridge.available) {
+                            return "Wallpaper bridge service offline";
+                        }
+                        if (wallView.n.backendBridge.isLoadingWallpapers) {
+                            return "Loading wallpapers...";
+                        }
+                        if (searchInput.text) {
+                            return "No wallpapers matching \"" + searchInput.text + "\"";
+                        }
+                        return "No wallpapers found in ~/Pictures/Wallpapers";
+                    }
                     color: "#6c7086"
                     font.pixelSize: 12
                 }

@@ -4,7 +4,7 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import "components" as Components
 
-Item {
+FocusScope {
     id: card
     property var n // the notch PlasmoidItem
 
@@ -22,7 +22,7 @@ Item {
     // Sub-view in Controls tab: "overview", "clipboard", "notifications"
     property string controlsSubView: "overview"
 
-    // Focus management for keyboard navigation
+    // Focus management for keyboard navigation (Fix BUG-029)
     focus: true
     Keys.forwardTo: [navHandler]
 
@@ -31,6 +31,11 @@ Item {
         Keys.onPressed: function(event) {
             if (card.controlsSubView !== "overview" && event.key === Qt.Key_Escape) {
                 card.controlsSubView = "overview";
+                event.accepted = true;
+                return;
+            }
+            if (card.controlsSubView === "overview" && event.key === Qt.Key_Escape) {
+                if (card.n) card.n.open = false;
                 event.accepted = true;
                 return;
             }
@@ -46,10 +51,8 @@ Item {
             } else if (event.key === Qt.Key_End) {
                 card.currentCardIndex = card.totalCards - 1;
                 event.accepted = true;
-            } else if (event.key === Qt.Key_Space || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                card.nextTab();
-                event.accepted = true;
             }
+            // Space / Enter deliberately NOT consumed here so text input (e.g. wallpaper search) works normally
         }
     }
 
@@ -267,25 +270,39 @@ Item {
                 spacing: 4
 
                 StatRow { n: card.n; icon: "cpu-symbolic"; label: "CPU temp"
-                    value: Math.round(card.n.v_cpuTemp) + " °C"; fraction: card.n.v_cpuTemp / 100; tint: card.n.tempColor(card.n.v_cpuTemp) }
+                    value: card.n.v_cpuTemp !== null ? Math.round(card.n.v_cpuTemp) + " °C" : "-- °C"
+                    fraction: card.n.v_cpuTemp !== null ? card.n.v_cpuTemp / 100 : -1
+                    tint: card.n.tempColor(card.n.v_cpuTemp) }
                 StatRow { n: card.n; icon: "cpu-symbolic"; label: "CPU load"
-                    value: Math.round(card.n.v_cpuUse) + " %"; fraction: card.n.v_cpuUse / 100; tint: card.n.loadColor(card.n.v_cpuUse) }
+                    value: card.n.v_cpuUse !== null ? Math.round(card.n.v_cpuUse) + " %" : "-- %"
+                    fraction: card.n.v_cpuUse !== null ? card.n.v_cpuUse / 100 : -1
+                    tint: card.n.loadColor(card.n.v_cpuUse) }
                 StatRow { n: card.n; icon: "video-display-symbolic"; label: "GPU temp"; visible: card.n.hasGpu
-                    value: card.n.v_gpuTemp > 0 ? Math.round(card.n.v_gpuTemp) + " °C" : "sleeping"
-                    fraction: card.n.v_gpuTemp / 100; tint: card.n.tempColor(card.n.v_gpuTemp) }
+                    value: (card.n.v_gpuTemp !== null && card.n.v_gpuTemp > 0) ? Math.round(card.n.v_gpuTemp) + " °C" : (card.n.v_gpuTemp !== null ? "sleeping" : "N/A")
+                    fraction: card.n.v_gpuTemp !== null && card.n.v_gpuTemp > 0 ? card.n.v_gpuTemp / 100 : -1
+                    tint: card.n.tempColor(card.n.v_gpuTemp) }
                 StatRow { n: card.n; icon: "video-display-symbolic"; label: "GPU load"; visible: card.n.hasGpu
-                    value: Math.round(card.n.v_gpuUse) + " %"; fraction: card.n.v_gpuUse / 100; tint: card.n.loadColor(card.n.v_gpuUse) }
+                    value: card.n.v_gpuUse !== null ? Math.round(card.n.v_gpuUse) + " %" : "-- %"
+                    fraction: card.n.v_gpuUse !== null ? card.n.v_gpuUse / 100 : -1
+                    tint: card.n.loadColor(card.n.v_gpuUse) }
                 StatRow { n: card.n; icon: "memory-symbolic"; label: "RAM"
-                    value: (card.n.v_ramUsed / 1073741824).toFixed(1) + " GB"; fraction: card.n.v_ramPct / 100; tint: card.n.loadColor(card.n.v_ramPct) }
+                    value: card.n.v_ramUsed !== null ? (card.n.v_ramUsed / 1073741824).toFixed(1) + " GB" : "-- GB"
+                    fraction: card.n.v_ramPct !== null ? card.n.v_ramPct / 100 : -1
+                    tint: card.n.loadColor(card.n.v_ramPct) }
                 StatRow { n: card.n; icon: "drive-harddisk-symbolic"; label: "SSD temp"; visible: card.n.hasSsd
-                    value: Math.round(card.n.v_ssdTemp) + " °C"; fraction: card.n.v_ssdTemp / 90; tint: card.n.tempColor(card.n.v_ssdTemp + 10) }
+                    value: card.n.v_ssdTemp !== null ? Math.round(card.n.v_ssdTemp) + " °C" : "-- °C"
+                    fraction: card.n.v_ssdTemp !== null ? card.n.v_ssdTemp / 90 : -1
+                    tint: card.n.tempColor(card.n.v_ssdTemp !== null ? card.n.v_ssdTemp + 10 : null) }
                 StatRow { n: card.n; icon: "battery-symbolic"; label: "Battery"; visible: card.n.hasBattery && card.n.enableBattery
-                    value: Math.round(card.n.v_batPct) + " %" + (card.n.v_batRate > 0.5 ? " ⚡" : "")
-                    fraction: card.n.v_batPct / 100; tint: card.n.v_batPct < 20 ? card.n.cHot : card.n.cGood }
+                    value: card.n.v_batPct !== null ? Math.round(card.n.v_batPct) + " %" + (card.n.v_batRate !== null && card.n.v_batRate > 0.5 ? " ⚡" : "") : "-- %"
+                    fraction: card.n.v_batPct !== null ? card.n.v_batPct / 100 : -1
+                    tint: (card.n.v_batPct !== null && card.n.v_batPct < 20) ? card.n.cHot : card.n.cGood }
                 StatRow { n: card.n; icon: "speedometer-symbolic"; label: "Fan"; visible: card.n.hasFan
-                    value: Math.round(card.n.v_fan) + " rpm"; fraction: card.n.v_fan / 6000; tint: card.n.cAccent }
+                    value: card.n.v_fan !== null ? (card.n.v_fan > 0 ? Math.round(card.n.v_fan) + " rpm" : "off") : "N/A"
+                    fraction: (card.n.v_fan !== null && card.n.v_fan > 0) ? card.n.v_fan / 6000 : -1
+                    tint: card.n.cAccent }
                 StatRow { n: card.n; icon: "clock-symbolic"; label: "Uptime"
-                    value: card.fmtUptime(card.n.v_uptime) }
+                    value: card.n.v_uptime !== null ? card.fmtUptime(card.n.v_uptime) : "--" }
             }
 
             // ----------------- CARD 1: MEDIA PLAYER EXPANDED -----------------
@@ -551,16 +568,26 @@ Item {
                                 id: volTrack
                                 Layout.fillWidth: true; Layout.preferredHeight: 6; radius: 3; color: "#1a1a24"
                                 Rectangle {
-                                    width: parent.width * ((card.n.audioModule ? card.n.audioModule.volume : 0) / 100)
+                                    width: parent.width * Math.max(0, Math.min(1, ((card.n.audioModule ? card.n.audioModule.volume : 0) / 100)))
                                     height: parent.height; radius: 3
                                     color: (card.n.audioModule && card.n.audioModule.muted) ? card.n.cDim : card.n.cAccent
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: function(mouse) {
-                                        if (card.n.audioModule) {
-                                            var pct = Math.round((mouse.x / volTrack.width) * 100);
+                                    cursorShape: Qt.PointingHandCursor
+                                    function updateFromMouse(mx) {
+                                        if (card.n.audioModule && volTrack.width > 0) {
+                                            var pct = Math.max(0, Math.min(100, Math.round((mx / volTrack.width) * 100)));
                                             card.n.audioModule.setVolume(pct);
+                                        }
+                                    }
+                                    onClicked: function(mouse) { updateFromMouse(mouse.x); }
+                                    onPositionChanged: function(mouse) { if (pressed) updateFromMouse(mouse.x); }
+                                    onWheel: function(wheel) {
+                                        if (card.n.audioModule) {
+                                            var step = wheel.angleDelta.y > 0 ? 5 : -5;
+                                            var next = Math.max(0, Math.min(100, (card.n.audioModule.volume || 0) + step));
+                                            card.n.audioModule.setVolume(next);
                                         }
                                     }
                                 }
@@ -568,13 +595,16 @@ Item {
                         }
                     }
 
-                    // Interactive Display Brightness Slider (Fixed & Responsive)
+                    // Interactive Display Brightness Slider (Fixed BUG-011 & BUG-030: Smooth Drag & Real Sync)
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: "Display Brightness"; color: card.n.cDim; font.pixelSize: 10; Layout.fillWidth: true }
-                            Text { text: (card.n.brightnessModule ? card.n.brightnessModule.brightness : 40) + "%"; color: card.n.cText; font.family: card.n.monoFont; font.pixelSize: 10 }
+                            Text {
+                                text: (card.n.brightnessModule && card.n.brightnessModule.brightness !== null) ? card.n.brightnessModule.brightness + "%" : "--%"
+                                color: card.n.cText; font.family: card.n.monoFont; font.pixelSize: 10
+                            }
                         }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 8
@@ -586,15 +616,25 @@ Item {
                                 id: brightTrack
                                 Layout.fillWidth: true; Layout.preferredHeight: 6; radius: 3; color: "#1a1a24"
                                 Rectangle {
-                                    width: parent.width * ((card.n.brightnessModule ? card.n.brightnessModule.brightness : 40) / 100)
+                                    width: parent.width * Math.max(0, Math.min(1, ((card.n.brightnessModule && card.n.brightnessModule.brightness !== null ? card.n.brightnessModule.brightness : 0) / 100)))
                                     height: parent.height; radius: 3; color: card.n.cWarn
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: function(mouse) {
-                                        if (card.n.brightnessModule) {
-                                            var pct = Math.round((mouse.x / brightTrack.width) * 100);
+                                    cursorShape: Qt.PointingHandCursor
+                                    function updateFromMouse(mx) {
+                                        if (card.n.brightnessModule && brightTrack.width > 0) {
+                                            var pct = Math.max(0, Math.min(100, Math.round((mx / brightTrack.width) * 100)));
                                             card.n.brightnessModule.setBrightness(pct);
+                                        }
+                                    }
+                                    onClicked: function(mouse) { updateFromMouse(mouse.x); }
+                                    onPositionChanged: function(mouse) { if (pressed) updateFromMouse(mouse.x); }
+                                    onWheel: function(wheel) {
+                                        if (card.n.brightnessModule && card.n.brightnessModule.brightness !== null) {
+                                            var step = wheel.angleDelta.y > 0 ? 5 : -5;
+                                            var next = Math.max(0, Math.min(100, card.n.brightnessModule.brightness + step));
+                                            card.n.brightnessModule.setBrightness(next);
                                         }
                                     }
                                 }
@@ -602,7 +642,7 @@ Item {
                         }
                     }
 
-                    // Interactive Microphone Input Slider
+                    // Interactive Microphone Input Slider (BUG-030 Fix)
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
                         RowLayout {
@@ -626,16 +666,26 @@ Item {
                                 id: micTrack
                                 Layout.fillWidth: true; Layout.preferredHeight: 6; radius: 3; color: "#1a1a24"
                                 Rectangle {
-                                    width: parent.width * ((card.n.audioModule ? card.n.audioModule.micVolume : 0) / 100)
+                                    width: parent.width * Math.max(0, Math.min(1, ((card.n.audioModule ? card.n.audioModule.micVolume : 0) / 100)))
                                     height: parent.height; radius: 3
                                     color: (card.n.audioModule && card.n.audioModule.micMuted) ? card.n.cDim : card.n.cMic
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    onClicked: function(mouse) {
-                                        if (card.n.audioModule) {
-                                            var pct = Math.round((mouse.x / micTrack.width) * 100);
+                                    cursorShape: Qt.PointingHandCursor
+                                    function updateFromMouse(mx) {
+                                        if (card.n.audioModule && micTrack.width > 0) {
+                                            var pct = Math.max(0, Math.min(100, Math.round((mx / micTrack.width) * 100)));
                                             card.n.audioModule.setMicVolume(pct);
+                                        }
+                                    }
+                                    onClicked: function(mouse) { updateFromMouse(mouse.x); }
+                                    onPositionChanged: function(mouse) { if (pressed) updateFromMouse(mouse.x); }
+                                    onWheel: function(wheel) {
+                                        if (card.n.audioModule) {
+                                            var step = wheel.angleDelta.y > 0 ? 5 : -5;
+                                            var next = Math.max(0, Math.min(100, (card.n.audioModule.micVolume || 0) + step));
+                                            card.n.audioModule.setMicVolume(next);
                                         }
                                     }
                                 }
@@ -726,6 +776,17 @@ Item {
                             }
                         }
                         Text { text: "Notifications"; color: card.n.cText; font.weight: Font.DemiBold; font.pixelSize: 12; Layout.fillWidth: true }
+                        Text {
+                            text: "Clear All"
+                            color: card.n.cAccent
+                            font.pixelSize: 10
+                            visible: card.n.notificationModule && card.n.notificationModule.hasNotifications
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (card.n.notificationModule) card.n.notificationModule.clearAll()
+                            }
+                        }
                     }
 
                     ColumnLayout {
@@ -733,8 +794,8 @@ Item {
                         spacing: 4
 
                         Repeater {
-                            model: (card.n.notificationModule && card.n.notificationModule.getRecentNotifications().length > 0) ? card.n.notificationModule.getRecentNotifications() : [
-                                { app: "System", summary: "No Recent Notifications", body: "You are all caught up!" }
+                            model: (card.n.notificationModule && card.n.notificationModule.notificationList.length > 0) ? card.n.notificationModule.notificationList : [
+                                { row: -1, app: "System", summary: "No Recent Notifications", body: "You are all caught up!" }
                             ]
 
                             Rectangle {
@@ -742,14 +803,45 @@ Item {
                                 Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 6
                                 color: "#161622"; border.color: "#222234"; border.width: 1
 
-                                ColumnLayout {
+                                RowLayout {
                                     anchors { fill: parent; margins: 6 }
-                                    spacing: 0
-                                    RowLayout {
+                                    spacing: 6
+
+                                    ColumnLayout {
                                         Layout.fillWidth: true
+                                        spacing: 0
                                         Text { text: modelData.app; color: card.n.cCyan; font.pixelSize: 9; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                                        Text { text: modelData.summary; color: card.n.cText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
                                     }
-                                    Text { text: modelData.summary; color: card.n.cText; font.pixelSize: 10; elide: Text.ElideRight; Layout.fillWidth: true }
+
+                                    // Dismiss button (BUG-034 fix)
+                                    Kirigami.Icon {
+                                        visible: modelData.row >= 0
+                                        source: "window-close-symbolic"
+                                        color: card.n.cDim
+                                        Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                                        isMask: true
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (card.n.notificationModule && modelData.row >= 0) {
+                                                    card.n.notificationModule.dismiss(modelData.row);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    z: -1
+                                    cursorShape: modelData.row >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: {
+                                        if (card.n.notificationModule && modelData.row >= 0) {
+                                            card.n.notificationModule.invokeDefault(modelData.row);
+                                        }
+                                    }
                                 }
                             }
                         }

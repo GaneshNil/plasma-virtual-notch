@@ -4,6 +4,7 @@ import org.kde.notificationmanager as NotificationManager
 /*
  * NotificationModule.qml
  * Full two-way KDE Plasma Notification integration.
+ * Real system reactivity, dismiss & action support (BUG-034 fix).
  */
 BaseModule {
     id: notifyMod
@@ -19,21 +20,9 @@ BaseModule {
 
     readonly property int count: notificationsModel.count
     readonly property bool hasNotifications: count > 0
+    property var notificationList: []
 
-    // Capture incoming notification event
-    Connections {
-        target: notificationsModel
-        function onRowsInserted(parent, first, last) {
-            if (!notifyMod.moduleEnabled || !host || !host.eventQueue) return;
-            var idx = notificationsModel.index(first, 0);
-            var summary = notificationsModel.data(idx, NotificationManager.Notifications.SummaryRole) || "Notification";
-            var body = notificationsModel.data(idx, NotificationManager.Notifications.BodyRole) || "";
-            var text = summary + (body ? ": " + body : "");
-            host.eventQueue.postEvent("notifications", text, 3, 4500, notifyMod.preferredAccentColor);
-        }
-    }
-
-    function getRecentNotifications() {
+    function updateList() {
         var items = [];
         var maxItems = Math.min(notificationsModel.count, 6);
         for (var i = 0; i < maxItems; i++) {
@@ -41,8 +30,53 @@ BaseModule {
             var summary = notificationsModel.data(idx, NotificationManager.Notifications.SummaryRole) || "Notification";
             var body = notificationsModel.data(idx, NotificationManager.Notifications.BodyRole) || "";
             var app = notificationsModel.data(idx, NotificationManager.Notifications.ApplicationNameRole) || "System";
-            items.push({ id: i, summary: summary, body: body, app: app });
+            items.push({ row: i, summary: summary, body: body, app: app });
         }
-        return items;
+        notificationList = items;
+    }
+
+    // Capture incoming notification event and react to model changes
+    Connections {
+        target: notificationsModel
+        function onRowsInserted(parent, first, last) {
+            notifyMod.updateList();
+            if (!notifyMod.moduleEnabled || !host || !host.eventQueue) return;
+            var idx = notificationsModel.index(first, 0);
+            var summary = notificationsModel.data(idx, NotificationManager.Notifications.SummaryRole) || "Notification";
+            var body = notificationsModel.data(idx, NotificationManager.Notifications.BodyRole) || "";
+            var text = summary + (body ? ": " + body : "");
+            host.eventQueue.postEvent("notifications", text, 3, 4500, notifyMod.preferredAccentColor);
+        }
+        function onRowsRemoved(parent, first, last) {
+            notifyMod.updateList();
+        }
+        function onModelReset() {
+            notifyMod.updateList();
+        }
+        function onDataChanged() {
+            notifyMod.updateList();
+        }
+    }
+
+    Component.onCompleted: updateList()
+
+    function dismiss(row) {
+        if (notificationsModel && row >= 0 && row < notificationsModel.count) {
+            var idx = notificationsModel.index(row, 0);
+            notificationsModel.close(idx);
+        }
+    }
+
+    function invokeDefault(row) {
+        if (notificationsModel && row >= 0 && row < notificationsModel.count) {
+            var idx = notificationsModel.index(row, 0);
+            notificationsModel.invokeDefaultAction(idx);
+        }
+    }
+
+    function clearAll() {
+        if (notificationsModel) {
+            notificationsModel.clear(0);
+        }
     }
 }

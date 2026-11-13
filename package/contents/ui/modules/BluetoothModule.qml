@@ -3,7 +3,7 @@ import org.kde.bluezqt as BluezQt
 
 /*
  * BluetoothModule.qml
- * Bluetooth adapter state, operational readiness, and paired/connected devices with toggle.
+ * Bluetooth adapter state and safely derived connected devices (BUG-028).
  */
 BaseModule {
     id: btMod
@@ -13,7 +13,20 @@ BaseModule {
 
     readonly property bool isOperational: BluezQt.Manager ? BluezQt.Manager.bluetoothOperational : false
     readonly property bool isBluetoothBlocked: BluezQt.Manager ? BluezQt.Manager.bluetoothBlocked : false
-    readonly property var connectedDevices: BluezQt.Manager ? BluezQt.Manager.connectedDevices : []
+
+    // Safely derive connected devices from BluezQt.Manager.devices list
+    readonly property var connectedDevices: {
+        if (!BluezQt.Manager || !BluezQt.Manager.devices) return [];
+        var list = [];
+        var devs = BluezQt.Manager.devices;
+        for (var i = 0; i < devs.length; i++) {
+            if (devs[i] && devs[i].connected) {
+                list.push(devs[i]);
+            }
+        }
+        return list;
+    }
+
     readonly property bool hasConnectedDevices: connectedDevices.length > 0
     readonly property int deviceCount: connectedDevices.length
 

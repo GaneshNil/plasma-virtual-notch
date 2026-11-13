@@ -3,13 +3,17 @@ import org.kde.plasma.networkmanagement as PlasmaNM
 
 /*
  * NetworkModule.qml
- * Full NetworkManager integration: status, SSID, signal strength, Wi-Fi toggle.
+ * Full NetworkManager integration: status, SSID, signal strength, and genuine Wi-Fi toggle (BUG-027).
  */
 BaseModule {
     id: netMod
     moduleId: "network"
     priority: 1
     preferredAccentColor: host ? host.cCyan : "#5cf2ff"
+
+    PlasmaNM.Handler {
+        id: handler
+    }
 
     PlasmaNM.ConnectionIcon {
         id: connIcon
@@ -30,6 +34,7 @@ BaseModule {
     readonly property bool wifiEnabled: enabledConnections.wirelessEnabled
 
     function toggleWifi() {
-        enabledConnections.wirelessEnabled = !enabledConnections.wirelessEnabled;
+        // PlasmaNM.Handler.enableWireless is the official KDE Plasma 6 toggle API
+        handler.enableWireless(!enabledConnections.wirelessEnabled);
     }
 }
