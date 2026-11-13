@@ -107,7 +107,7 @@ Item {
                     { id: "circle", label: "Circle Out" },
                     { id: "slide", label: "Slide" },
                     { id: "dissolve", label: "Dissolve" },
-                    { id: "shake", label: "Shake" },
+                    { id: "parallax", label: "Parallax Reveal" },
                     { id: "random", label: "Random" }
                 ]
 

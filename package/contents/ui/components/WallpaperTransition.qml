@@ -33,9 +33,7 @@ Window {
     property real slideX: 0
     property real oldSlideX: 0
     property real dissolveProgress: 0
-    property real shakeOffset: 0
-    property real shakeRotation: 0
-    property real shakeFlash: 0
+    property real parallaxProgress: 0
 
     readonly property real maxRadius: Math.ceil(Math.sqrt(Math.pow(width / 2, 2) + Math.pow(height / 2, 2)) * 1.08)
 
@@ -85,48 +83,16 @@ Window {
         onFinished: transWindow.finishTransition()
     }
 
-    // 4. Shake Animation (Kinetic snappy slide + elastic settling oscillation)
-    SequentialAnimation {
-        id: shakeAnim
-
-        ParallelAnimation {
-            NumberAnimation {
-                target: transWindow
-                property: "slideX"
-                from: transWindow.width * 0.32
-                to: 0
-                duration: 240
-                easing.type: Easing.OutQuad
-            }
-            NumberAnimation {
-                target: transWindow
-                property: "shakeFlash"
-                from: 0.35
-                to: 0.0
-                duration: 240
-                easing.type: Easing.OutQuad
-            }
-        }
-
-        ParallelAnimation {
-            SequentialAnimation {
-                NumberAnimation { target: transWindow; property: "shakeOffset"; to: -24; duration: 45; easing.type: Easing.OutQuad }
-                NumberAnimation { target: transWindow; property: "shakeOffset"; to: 18; duration: 50; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: transWindow; property: "shakeOffset"; to: -12; duration: 55; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: transWindow; property: "shakeOffset"; to: 7; duration: 60; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: transWindow; property: "shakeOffset"; to: -3; duration: 65; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: transWindow; property: "shakeOffset"; to: 0; duration: 70; easing.type: Easing.OutQuad }
-            }
-            SequentialAnimation {
-                NumberAnimation { target: transWindow; property: "shakeRotation"; to: -0.8; duration: 45; easing.type: Easing.OutQuad }
-                NumberAnimation { target: transWindow; property: "shakeRotation"; to: 0.6; duration: 50; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: transWindow; property: "shakeRotation"; to: -0.4; duration: 55; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: transWindow; property: "shakeRotation"; to: 0.2; duration: 60; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: transWindow; property: "shakeRotation"; to: 0.0; duration: 70; easing.type: Easing.OutQuad }
-            }
-        }
-
-        ScriptAction { script: transWindow.finishTransition() }
+    // 4. Parallax Reveal Animation (Multi-plane depth reveal with curtain glide & shadow edge)
+    NumberAnimation {
+        id: parallaxAnim
+        target: transWindow
+        property: "parallaxProgress"
+        from: 0.0
+        to: 1.0
+        duration: 950
+        easing.type: Easing.OutCubic
+        onFinished: transWindow.finishTransition()
     }
 
     function finishTransition() {
@@ -260,30 +226,75 @@ Window {
         }
     }
 
-    // 4. Shake (Kinetic dynamic impact)
+    // 4. Parallax Reveal (Cinematic depth curtain unveiling the new wallpaper)
     Item {
-        id: shakeLayer
+        id: parallaxLayer
         anchors.fill: parent
-        visible: transWindow.currentType === "shake"
+        visible: transWindow.currentType === "parallax"
 
+        // Outgoing Wallpaper: glides slowly leftward (-18%) while gently receding into depth (scale 1.0 -> 0.96, opacity 1.0 -> 0.55)
         Item {
             anchors.fill: parent
-            x: transWindow.slideX + transWindow.shakeOffset
-            rotation: transWindow.shakeRotation
-            transformOrigin: Item.Center
+            clip: true
 
             Image {
                 anchors.fill: parent
+                source: transWindow.oldWallpaperUrl
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: false
+                cache: true
+                x: -parent.width * 0.18 * transWindow.parallaxProgress
+                scale: 1.0 - (0.04 * transWindow.parallaxProgress)
+                opacity: 1.0 - (0.45 * transWindow.parallaxProgress)
+                transformOrigin: Item.Center
+            }
+
+            // Depth vignette over outgoing layer as it recedes
+            Rectangle {
+                anchors.fill: parent
+                color: "#000000"
+                opacity: 0.35 * transWindow.parallaxProgress
+            }
+        }
+
+        // Incoming Wallpaper: reveals through an expanding horizontal curtain
+        // Inside, the incoming image has its own opposing parallax glide (-32% -> 0) and settling scale (1.05 -> 1.00)
+        Item {
+            id: parallaxCurtain
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            width: parent.width * transWindow.parallaxProgress
+            clip: true
+
+            Image {
+                id: parallaxNewImg
+                width: transWindow.width
+                height: transWindow.height
+                x: -(transWindow.width * (1.0 - transWindow.parallaxProgress) * 0.32)
+                y: 0
                 source: transWindow.newWallpaperUrl
                 fillMode: Image.PreserveAspectCrop
+                scale: 1.05 - (0.05 * transWindow.parallaxProgress)
+                transformOrigin: Item.Center
                 asynchronous: false
                 cache: true
             }
 
+            // Leading Edge Shadow (soft drop-shadow projecting leftward from the reveal edge)
             Rectangle {
-                anchors.fill: parent
-                color: "#ffffff"
-                opacity: transWindow.shakeFlash
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: 32
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 1.0; color: "#90000000" }
+                }
+            }
+
+            // Razor-thin specular highlight line on the leading reveal edge
+            Rectangle {
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: 1.5
+                color: Qt.rgba(1.0, 1.0, 1.0, 0.4 * (1.0 - transWindow.parallaxProgress))
             }
         }
     }
@@ -296,7 +307,7 @@ Window {
 
         var t = type || "circle";
         if (t === "random") {
-            var options = ["circle", "slide", "dissolve", "shake"];
+            var options = ["circle", "slide", "dissolve", "parallax"];
             t = options[Math.floor(Math.random() * options.length)];
         }
         currentType = t;
@@ -305,9 +316,7 @@ Window {
         slideX = width > 0 ? width : Screen.width;
         oldSlideX = 0;
         dissolveProgress = 0;
-        shakeOffset = 0;
-        shakeRotation = 0;
-        shakeFlash = 0;
+        parallaxProgress = 0;
 
         isRunning = true;
 
@@ -321,8 +330,8 @@ Window {
             slideAnim.restart();
         } else if (currentType === "dissolve") {
             dissolveAnim.restart();
-        } else if (currentType === "shake") {
-            shakeAnim.restart();
+        } else if (currentType === "parallax") {
+            parallaxAnim.restart();
         } else {
             circleAnim.restart();
         }

@@ -52,7 +52,7 @@ PlasmoidItem {
         var oldPath = backendBridge.currentWallpaper;
         var trans = explicitType || wallpaperTransition || "circle";
         if (trans === "random") {
-            var options = ["circle", "slide", "dissolve", "shake"];
+            var options = ["circle", "slide", "dissolve", "parallax"];
             trans = options[Math.floor(Math.random() * options.length)];
         }
 
