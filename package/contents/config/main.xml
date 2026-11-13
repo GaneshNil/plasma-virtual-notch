@@ -58,6 +58,9 @@
     <entry name="slideAwayEnabled" type="Bool">
       <default>true</default>
     </entry>
+    <entry name="wallpaperTransition" type="String">
+      <default>circle</default>
+    </entry>
 
     <!-- Feature Module Toggles -->
     <entry name="enableMedia" type="Bool">

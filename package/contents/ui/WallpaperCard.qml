@@ -90,6 +90,63 @@ Item {
             }
         }
 
+        // Transition Mode Selector (Circle Out, Slide, Dissolve, Shake, Random)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Text {
+                text: "Transition:"
+                color: "#6c7086"
+                font.pixelSize: 10
+                font.weight: Font.Medium
+            }
+
+            Repeater {
+                model: [
+                    { id: "circle", label: "Circle Out" },
+                    { id: "slide", label: "Slide" },
+                    { id: "dissolve", label: "Dissolve" },
+                    { id: "shake", label: "Shake" },
+                    { id: "random", label: "Random" }
+                ]
+
+                Rectangle {
+                    required property var modelData
+                    readonly property bool isSelected: (wallView.n && wallView.n.wallpaperTransition === modelData.id)
+                    Layout.preferredHeight: 22
+                    Layout.preferredWidth: pillText.implicitWidth + 14
+                    radius: 11
+                    color: isSelected ? (wallView.n.cAccent || "#a78bfa") : "#1a1a28"
+                    border.color: isSelected ? "transparent" : "#28283c"
+                    border.width: 1
+
+                    Behavior on color { ColorAnimation { duration: 150 } }
+
+                    Text {
+                        id: pillText
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: isSelected ? "#000000" : "#cdd6f4"
+                        font.pixelSize: 10
+                        font.weight: isSelected ? Font.Bold : Font.Medium
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (wallView.n) {
+                                wallView.n.setWallpaperTransition(modelData.id);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+        }
+
         // Wallpaper Grid View (4 columns, scrollable)
         Item {
             Layout.fillWidth: true
@@ -186,7 +243,9 @@ Item {
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    if (wallView.n && wallView.n.backendBridge) {
+                                    if (wallView.n) {
+                                        wallView.n.triggerWallpaperChange(modelData.path);
+                                    } else if (wallView.n && wallView.n.backendBridge) {
                                         wallView.n.backendBridge.setWallpaper(modelData.path);
                                     }
                                 }

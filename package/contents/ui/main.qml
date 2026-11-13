@@ -36,6 +36,39 @@ PlasmoidItem {
     readonly property Modules.PowerProfileModule powerModule: Modules.PowerProfileModule { host: root; moduleEnabled: true }
     readonly property Components.BackendBridge backendBridge: Components.BackendBridge {}
     readonly property Modules.DockerModule dockerModule: Modules.DockerModule { host: root; moduleEnabled: true }
+    readonly property Components.WallpaperTransition wallpaperTransitionOverlay: Components.WallpaperTransition { host: root }
+
+    // ---------- Wallpaper Transitions (Circle Out, Slide, Dissolve, Shake) ----------
+    property string wallpaperTransition: Plasmoid.configuration.wallpaperTransition || "circle"
+    function setWallpaperTransition(type) {
+        wallpaperTransition = type;
+        Plasmoid.configuration.wallpaperTransition = type;
+    }
+
+    function triggerWallpaperChange(newPath, explicitType) {
+        if (!backendBridge) return;
+        var oldPath = backendBridge.currentWallpaper;
+        var trans = explicitType || wallpaperTransition || "circle";
+        if (trans === "random") {
+            var options = ["circle", "slide", "dissolve", "shake"];
+            trans = options[Math.floor(Math.random() * options.length)];
+        }
+
+        if (wallpaperTransitionOverlay) {
+            wallpaperTransitionOverlay.startTransition(oldPath, newPath, trans, function() {
+                backendBridge.setWallpaper(newPath);
+            });
+        } else {
+            backendBridge.setWallpaper(newPath);
+        }
+
+        if (eventQueue) {
+            var baseName = newPath.substring(newPath.lastIndexOf('/') + 1);
+            var dotIdx = baseName.lastIndexOf('.');
+            if (dotIdx > 0) baseName = baseName.substring(0, dotIdx);
+            eventQueue.postEvent("wallpaper", "Wallpaper: " + baseName + " (" + trans + ")", 2, 2800, cAccent);
+        }
+    }
 
     // ---------- Event Queue & State Arbiter ----------
     readonly property Components.EventQueue eventQueue: Components.EventQueue {

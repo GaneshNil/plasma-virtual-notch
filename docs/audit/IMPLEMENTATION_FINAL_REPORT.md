@@ -166,6 +166,27 @@ cd ~/Projects/Dynamic\ Island\ For\ KDE/plasma-virtual-notch
 
 ---
 
-## 6. Sign-off
+## 6. Wallpaper Transition Engine
+
+A dedicated Wayland LayerShell transition subsystem was engineered in `components/WallpaperTransition.qml` to provide smooth cinematic wallpaper transitions across the entire desktop:
+
+1. **Circle Out (Iris reveal)**:
+   - Expanding circular aperture centered on screen (`x: (W - 2R)/2, y: (H - 2R)/2, radius: R`).
+   - Hardware-clipped aperture expands outward across screen diagonal with `Easing.InOutCubic` over 900ms.
+2. **Slide**:
+   - New wallpaper pushes across the screen with `Easing.OutCubic` over 850ms.
+   - Parallax shift on outgoing wallpaper (`-0.32W`) and soft drop-shadow on the leading edge.
+3. **Dissolve**:
+   - Buttery smooth cross-dissolve with opacity curve and subtle Ken Burns scale zoom (`1.04 -> 1.00`) over 950ms.
+4. **Shake (Kinetic settle)**:
+   - Snappy kinetic entrance (`0.32W -> 0` in 240ms) with flash impact followed by an elastic decaying horizontal oscillation (`-24px, +18px, -12px, +7px, -3px, 0px`) and micro-rotational settle.
+5. **Interactive Selector**:
+   - Transition pill bar in `WallpaperCard.qml` allows one-click switching between `Circle Out`, `Slide`, `Dissolve`, `Shake`, and `Random` modes.
+   - Dynamic Island emits a synchronized activity pulse indicating wallpaper name and transition type.
+
+---
+
+## 7. Sign-off
 
 The codebase on branch `fix/production-readiness` satisfies all production readiness standards, security constraints, and functional requirements specified in the project engineering audit. No simulated, fabricated, or un-synchronized states remain.
+

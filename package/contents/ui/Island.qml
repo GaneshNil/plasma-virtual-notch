@@ -227,6 +227,7 @@ Item {
                         if (mod === "battery") return "battery-charging-symbolic";
                         if (mod === "network") return "network-wireless-symbolic";
                         if (mod === "bluetooth") return "bluetooth-active-symbolic";
+                        if (mod === "wallpaper") return "preferences-desktop-wallpaper";
                         return "dialog-information";
                     }
                     color: island.activeAccent
