@@ -1,4 +1,5 @@
 import QtQuick
+import QtCore
 
 /*
  * BackendBridge.qml
@@ -54,11 +55,25 @@ QtObject {
         }
 
         // Potential token locations
-        var candidates = [
-            "file:///run/user/1000/virtualnotch/bridge.token",
-            "file:///home/ganesh/.config/virtualnotch/bridge.token",
-            "file:///tmp/virtualnotch-1000/bridge.token"
-        ];
+        var candidates = [];
+        try {
+            var rt = StandardPaths.writableLocation(StandardPaths.RuntimeLocation).toString().replace(/^file:\/\//, "");
+            if (rt) candidates.push("file://" + rt + "/virtualnotch/bridge.token");
+            var cfg = StandardPaths.writableLocation(StandardPaths.ConfigLocation).toString().replace(/^file:\/\//, "");
+            if (cfg) candidates.push("file://" + cfg + "/virtualnotch/bridge.token");
+            var appData = StandardPaths.writableLocation(StandardPaths.AppDataLocation).toString().replace(/^file:\/\//, "");
+            if (appData) candidates.push("file://" + appData + "/bridge.token");
+            var home = StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace(/^file:\/\//, "");
+            if (home) {
+                candidates.push("file://" + home + "/.config/virtualnotch/bridge.token");
+                candidates.push("file://" + home + "/.local/share/virtualnotch/bridge.token");
+            }
+        } catch (e) {}
+
+        candidates.push("file:///run/user/1000/virtualnotch/bridge.token");
+        candidates.push("file:///home/ganesh/.config/virtualnotch/bridge.token");
+        candidates.push("file:///home/ganesh/.local/share/virtualnotch/bridge.token");
+        candidates.push("file:///tmp/virtualnotch-1000/bridge.token");
 
         function tryNext(index) {
             if (index >= candidates.length) {

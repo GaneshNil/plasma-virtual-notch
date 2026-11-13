@@ -3,6 +3,7 @@ Description=KDE Dynamic Island Control Bridge
 Documentation=https://github.com/GaneshNil/plasma-virtual-notch
 PartOf=graphical-session.target
 After=graphical-session.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

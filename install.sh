@@ -85,6 +85,7 @@ SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 mkdir -p "$SYSTEMD_USER_DIR"
 cp -f "$HERE/backend/virtualnotch-bridge.service" "$SYSTEMD_USER_DIR/"
 systemctl --user daemon-reload
+systemctl --user reset-failed virtualnotch-bridge.service 2>/dev/null || true
 systemctl --user enable --now virtualnotch-bridge.service || warn "Could not enable virtualnotch-bridge.service"
 systemctl --user restart virtualnotch-bridge.service || warn "Could not restart virtualnotch-bridge.service"
 

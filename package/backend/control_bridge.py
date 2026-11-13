@@ -96,6 +96,7 @@ def get_or_create_token():
     sync_targets = [
         token_path,
         os.path.expanduser("~/.config/virtualnotch/bridge.token"),
+        os.path.expanduser("~/.local/share/virtualnotch/bridge.token"),
         f"/tmp/virtualnotch-{os.getuid()}/bridge.token"
     ]
     for target in sync_targets:
