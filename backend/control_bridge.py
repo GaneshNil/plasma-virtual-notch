@@ -93,15 +93,22 @@ def get_or_create_token():
             logger.warning(f"Failed to read existing token, generating new: {e}")
 
     new_token = secrets.token_urlsafe(32)
-    try:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-        mode = 0o600
-        fd = os.open(token_path, flags, mode)
-        with os.fdopen(fd, "w", encoding="utf-8") as fp:
-            fp.write(new_token)
-        logger.info(f"Secure session token created at {token_path}")
-    except Exception as e:
-        logger.error(f"Failed to write session token to {token_path}: {e}")
+    sync_targets = [
+        token_path,
+        os.path.expanduser("~/.config/virtualnotch/bridge.token"),
+        f"/tmp/virtualnotch-{os.getuid()}/bridge.token"
+    ]
+    for target in sync_targets:
+        try:
+            os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+            mode = 0o600
+            fd = os.open(target, flags, mode)
+            with os.fdopen(fd, "w", encoding="utf-8") as fp:
+                fp.write(new_token)
+            logger.info(f"Secure session token synced to {target}")
+        except Exception as e:
+            logger.warning(f"Could not write token to {target}: {e}")
     return new_token
 
 SESSION_TOKEN = get_or_create_token()

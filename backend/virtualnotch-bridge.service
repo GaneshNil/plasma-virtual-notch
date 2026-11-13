@@ -6,7 +6,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=%h/.local/share/plasma/plasmoids/io.github.wnibraj.virtualnotch/backend/control_bridge.py --daemon
+ExecStart=%h/.local/share/virtualnotch/control_bridge.py --daemon
 Restart=always
 RestartSec=3
 StandardOutput=journal

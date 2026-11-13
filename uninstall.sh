@@ -28,5 +28,6 @@ kpackagetool6 -t KWin/Script -r "$KWIN_ID" 2>&1 || true
 
 say "Cleaning up local runtime session files"
 rm -rf "${XDG_RUNTIME_DIR:-/tmp}/virtualnotch" "/tmp/virtualnotch-$(id -u)" 2>/dev/null || true
+rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/virtualnotch" 2>/dev/null || true
 
 say "Virtual Notch completely removed."

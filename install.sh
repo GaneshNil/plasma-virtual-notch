@@ -43,11 +43,19 @@ if [[ "$LOCK_STATUS" == *WIDGETS_ARE_LOCKED* ]]; then
 fi
 
 # ---------------------------------------------------------------- sync backend into package (BUG-014 fix)
-say "Preparing package bundle"
+say "Preparing package bundle and bridge binary"
 mkdir -p "$HERE/package/backend"
 cp -f "$HERE/backend/control_bridge.py" "$HERE/package/backend/"
 chmod +x "$HERE/package/backend/control_bridge.py"
 chmod +x "$HERE/backend/control_bridge.py"
+
+VIRTUALNOTCH_BIN_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/virtualnotch"
+mkdir -p "$VIRTUALNOTCH_BIN_DIR"
+cp -f "$HERE/backend/control_bridge.py" "$VIRTUALNOTCH_BIN_DIR/control_bridge.py"
+chmod +x "$VIRTUALNOTCH_BIN_DIR/control_bridge.py"
+
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids"
+mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/kwin/scripts"
 
 # ---------------------------------------------------------------- install packages
 say "Installing / upgrading the widget package"
@@ -78,6 +86,7 @@ mkdir -p "$SYSTEMD_USER_DIR"
 cp -f "$HERE/backend/virtualnotch-bridge.service" "$SYSTEMD_USER_DIR/"
 systemctl --user daemon-reload
 systemctl --user enable --now virtualnotch-bridge.service || warn "Could not enable virtualnotch-bridge.service"
+systemctl --user restart virtualnotch-bridge.service || warn "Could not restart virtualnotch-bridge.service"
 
 # ---------------------------------------------------------------- detect sensors
 say "Detecting hardware sensors"
