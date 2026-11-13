@@ -83,6 +83,9 @@ fi
 say "Configuring background bridge service"
 SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 mkdir -p "$SYSTEMD_USER_DIR"
+# Clean up legacy service name if present
+systemctl --user disable --now dynamic-island-bridge.service >/dev/null 2>&1 || true
+rm -f "$SYSTEMD_USER_DIR/dynamic-island-bridge.service"
 cp -f "$HERE/backend/virtualnotch-bridge.service" "$SYSTEMD_USER_DIR/"
 systemctl --user daemon-reload
 systemctl --user reset-failed virtualnotch-bridge.service 2>/dev/null || true
@@ -104,6 +107,7 @@ printf '    GPU:     %s\n    Battery: %s\n    Fan:     %s\n    SSD:     %s\n' \
 
 # ---------------------------------------------------------------- configure plasmoid
 say "Configuring widget instance"
+BRIDGE_TOKEN="$(cat ~/.config/virtualnotch/bridge.token 2>/dev/null || cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/virtualnotch/bridge.token" 2>/dev/null || true)"
 JS="var id='$ID', ws=[], ps=panels(), ds=desktops();
 if (locked) { print('LOCKED'); } else {
   var cs = ps.concat(ds);
@@ -115,6 +119,7 @@ if (locked) { print('LOCKED'); } else {
     if ('$BAT' !== '') w.writeConfig('batterySensor', '$BAT');
     if ('$FAN' !== '') w.writeConfig('fanSensor', '$FAN');
     if ('$SSD' !== '') w.writeConfig('ssdSensor', '$SSD');
+    if ('$BRIDGE_TOKEN' !== '') w.writeConfig('bridgeToken', '$BRIDGE_TOKEN');
     if ($CITY_SET) w.writeConfig('weatherCity', '$CITY');
     w.reloadConfig();
   }

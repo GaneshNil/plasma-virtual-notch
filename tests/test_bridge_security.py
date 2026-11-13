@@ -95,6 +95,26 @@ class TestBridgeSecurity(unittest.TestCase):
         status, _, _ = self._request("GET", "/api/health", headers={"Origin": "https://attacker.example.com"})
         self.assertEqual(status, 403)
 
+    def test_auth_token_handshake_and_browser_blocking(self):
+        """QML loopback client gets token, but browser clients with Origin/UA/Sec-Fetch are blocked (BUG-001)"""
+        # Authorized QML client gets token
+        status, _, body = self._request("GET", "/api/auth/token", headers={"X-VirtualNotch-Client": "Plasma-DynamicIsland"})
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertEqual(data.get("token"), self.token)
+
+        # Client missing custom header is blocked
+        status, _, _ = self._request("GET", "/api/auth/token")
+        self.assertEqual(status, 403)
+
+        # Browser client with Origin is blocked
+        status, _, _ = self._request("GET", "/api/auth/token", headers={"Origin": "https://attacker.example.com", "X-VirtualNotch-Client": "Plasma-DynamicIsland"})
+        self.assertEqual(status, 403)
+
+        # Browser client with Sec-Fetch-Site is blocked
+        status, _, _ = self._request("GET", "/api/auth/token", headers={"Sec-Fetch-Site": "cross-site", "X-VirtualNotch-Client": "Plasma-DynamicIsland"})
+        self.assertEqual(status, 403)
+
     def test_invalid_host_header_blocked(self):
         """DNS rebinding via unexpected Host header returns 403 (BUG-001)"""
         status, _, _ = self._request("GET", "/api/health", headers={"Host": "attacker.example.com"})

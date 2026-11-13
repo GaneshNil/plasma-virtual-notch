@@ -61,6 +61,9 @@
     <entry name="wallpaperTransition" type="String">
       <default>circle</default>
     </entry>
+    <entry name="bridgeToken" type="String">
+      <default></default>
+    </entry>
 
     <!-- Feature Module Toggles -->
     <entry name="enableMedia" type="Bool">

@@ -47,60 +47,41 @@ QtObject {
         });
     }
 
-    // Load session token from secure local runtime path
+    // Load session token from Plasmoid configuration or local loopback handshake
     function ensureToken(callback) {
-        if (token.length > 0) {
+        if (token && token.length >= 32) {
             if (callback) callback(token);
             return;
         }
 
-        // Potential token locations
-        var candidates = [];
-        try {
-            var rt = StandardPaths.writableLocation(StandardPaths.RuntimeLocation).toString().replace(/^file:\/\//, "");
-            if (rt) candidates.push("file://" + rt + "/virtualnotch/bridge.token");
-            var cfg = StandardPaths.writableLocation(StandardPaths.ConfigLocation).toString().replace(/^file:\/\//, "");
-            if (cfg) candidates.push("file://" + cfg + "/virtualnotch/bridge.token");
-            var appData = StandardPaths.writableLocation(StandardPaths.AppDataLocation).toString().replace(/^file:\/\//, "");
-            if (appData) candidates.push("file://" + appData + "/bridge.token");
-            var home = StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace(/^file:\/\//, "");
-            if (home) {
-                candidates.push("file://" + home + "/.config/virtualnotch/bridge.token");
-                candidates.push("file://" + home + "/.local/share/virtualnotch/bridge.token");
-            }
-        } catch (e) {}
-
-        candidates.push("file:///run/user/1000/virtualnotch/bridge.token");
-        candidates.push("file:///home/ganesh/.config/virtualnotch/bridge.token");
-        candidates.push("file:///home/ganesh/.local/share/virtualnotch/bridge.token");
-        candidates.push("file:///tmp/virtualnotch-1000/bridge.token");
-
-        function tryNext(index) {
-            if (index >= candidates.length) {
-                bridge.lastError = "Could not read session token";
-                if (callback) callback("");
-                return;
-            }
-            var xhr = new XMLHttpRequest();
-            xhr.open("GET", candidates[index], true);
-            xhr.onreadystatechange = function() {
-                if (xhr.readyState === XMLHttpRequest.DONE) {
-                    if (xhr.responseText && xhr.responseText.trim().length >= 32) {
-                        bridge.token = xhr.responseText.trim();
-                        bridge.tokenLoaded = true;
-                        if (callback) callback(bridge.token);
-                    } else {
-                        tryNext(index + 1);
-                    }
+        // Fetch token via local loopback handshake (blocked for any browser clients)
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", apiBase + "/api/auth/token", true);
+        xhr.setRequestHeader("X-VirtualNotch-Client", "Plasma-DynamicIsland");
+        xhr.timeout = 2500;
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE) {
+                if (xhr.status === 200) {
+                    try {
+                        var res = JSON.parse(xhr.responseText);
+                        if (res && res.token && res.token.length >= 32) {
+                            bridge.token = res.token;
+                            bridge.tokenLoaded = true;
+                            if (callback) callback(bridge.token);
+                            return;
+                        }
+                    } catch (e) {}
                 }
-            };
-            xhr.onerror = function() {
-                tryNext(index + 1);
-            };
-            xhr.send();
-        }
-
-        tryNext(0);
+                bridge.lastError = "Authentication failed";
+                if (callback) callback("");
+            }
+        };
+        xhr.onerror = function() {
+            bridge.available = false;
+            bridge.lastError = "Bridge offline";
+            if (callback) callback("");
+        };
+        xhr.send();
     }
 
     // Adaptive auto-refresh timer (back off when offline or idle)

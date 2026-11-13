@@ -83,16 +83,19 @@ def get_runtime_dir():
 
 def get_or_create_token():
     token_path = os.path.join(get_runtime_dir(), "bridge.token")
+    token = None
     if os.path.isfile(token_path):
         try:
             with open(token_path, "r", encoding="utf-8") as fp:
-                token = fp.read().strip()
-                if token and len(token) >= 32:
-                    return token
+                t = fp.read().strip()
+                if t and len(t) >= 32:
+                    token = t
         except Exception as e:
             logger.warning(f"Failed to read existing token, generating new: {e}")
 
-    new_token = secrets.token_urlsafe(32)
+    if not token:
+        token = secrets.token_urlsafe(32)
+
     sync_targets = [
         token_path,
         os.path.expanduser("~/.config/virtualnotch/bridge.token"),
@@ -106,11 +109,10 @@ def get_or_create_token():
             mode = 0o600
             fd = os.open(target, flags, mode)
             with os.fdopen(fd, "w", encoding="utf-8") as fp:
-                fp.write(new_token)
-            logger.info(f"Secure session token synced to {target}")
+                fp.write(token)
         except Exception as e:
-            logger.warning(f"Could not write token to {target}: {e}")
-    return new_token
+            logger.warning(f"Could not sync token to {target}: {e}")
+    return token
 
 SESSION_TOKEN = get_or_create_token()
 
@@ -121,16 +123,20 @@ def acquire_pid_lock():
         try:
             with open(pid_file, "r") as fp:
                 old_pid = int(fp.read().strip())
-            # Check if old process is still alive
             if old_pid > 0 and old_pid != os.getpid():
-                os.kill(old_pid, 0)
-                logger.error(f"Another instance is already running with PID {old_pid}. Exiting.")
-                sys.exit(0)
-        except (ProcessLookupError, ValueError):
-            pass  # Stale lock file
-        except PermissionError:
-            logger.error(f"Process {old_pid} belongs to another user. Exiting.")
-            sys.exit(1)
+                try:
+                    os.kill(old_pid, 0)
+                    logger.warning(f"Found existing instance PID {old_pid}, terminating before taking lock...")
+                    os.kill(old_pid, signal.SIGTERM)
+                    time.sleep(0.5)
+                    try:
+                        os.kill(old_pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                except (ProcessLookupError, OSError):
+                    pass
+        except Exception as e:
+            logger.debug(f"Error checking stale pidfile: {e}")
 
     try:
         flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
@@ -500,6 +506,7 @@ def clear_system_clipboard():
 # ----------------- HTTP Server Handler -----------------
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
+    allow_reuse_address = True
 
 class HardenedBridgeHandler(BaseHTTPRequestHandler):
     server_version = "VirtualNotchBridge/2.0"
@@ -543,6 +550,19 @@ class HardenedBridgeHandler(BaseHTTPRequestHandler):
         if self.path == "/api/health":
             return True
 
+        # Local QML client token handshake (strictly blocks browser clients via CORS + header gating)
+        if self.path == "/api/auth/token":
+            origin = self.headers.get("Origin")
+            referer = self.headers.get("Referer")
+            sec_site = self.headers.get("Sec-Fetch-Site")
+            sec_mode = self.headers.get("Sec-Fetch-Mode")
+            client_id = self.headers.get("X-VirtualNotch-Client")
+            if origin or referer or sec_site or sec_mode or client_id != "Plasma-DynamicIsland":
+                logger.warning(f"Rejected token handshake from unauthorized client (Origin={origin}, Sec-Fetch={sec_site}, Client={client_id})")
+                self._send_json(403, {"error": "forbidden_client"})
+                return False
+            return True
+
         # 3. Validate Token
         token = self.headers.get("X-VirtualNotch-Token")
         if not token:
@@ -573,6 +593,8 @@ class HardenedBridgeHandler(BaseHTTPRequestHandler):
                     "version": "2.0.0",
                     "dbus_available": DBUS_AVAILABLE
                 })
+            elif self.path == "/api/auth/token":
+                self._send_json(200, {"token": SESSION_TOKEN})
             elif self.path == "/api/state":
                 data, code = get_system_state()
                 self._send_json(code, data)
@@ -704,9 +726,11 @@ def run_server(port=DEFAULT_PORT):
     def shutdown_signal_handler(signum, frame):
         logger.info(f"Received termination signal ({signum}). Shutting down gracefully...")
         release_pid_lock()
-        server.shutdown()
-        server.server_close()
-        sys.exit(0)
+        try:
+            server.server_close()
+        except Exception:
+            pass
+        os._exit(0)
 
     signal.signal(signal.SIGTERM, shutdown_signal_handler)
     signal.signal(signal.SIGINT, shutdown_signal_handler)

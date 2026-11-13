@@ -34,7 +34,9 @@ PlasmoidItem {
     readonly property Modules.BatteryModule batteryModule: Modules.BatteryModule { host: root; moduleEnabled: root.enableBattery }
     readonly property Modules.BrightnessModule brightnessModule: Modules.BrightnessModule { host: root; moduleEnabled: true }
     readonly property Modules.PowerProfileModule powerModule: Modules.PowerProfileModule { host: root; moduleEnabled: true }
-    readonly property Components.BackendBridge backendBridge: Components.BackendBridge {}
+    readonly property Components.BackendBridge backendBridge: Components.BackendBridge {
+        token: (Plasmoid.configuration && Plasmoid.configuration.bridgeToken) ? Plasmoid.configuration.bridgeToken : ""
+    }
     readonly property Modules.DockerModule dockerModule: Modules.DockerModule { host: root; moduleEnabled: true }
     readonly property Components.WallpaperTransition wallpaperTransitionOverlay: Components.WallpaperTransition { host: root }
 
