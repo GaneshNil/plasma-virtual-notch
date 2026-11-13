@@ -36,9 +36,9 @@ busctl --user status org.kde.plasmashell >/dev/null 2>&1 \
     || warn "This doesn't look like a Wayland session. The notch overlay only works on Plasma Wayland."
 
 # Early check: ensure widgets are not locked before doing changes (BUG-043 fix)
-CHECK_LOCK_JS="if (locked) { print('LOCKED'); } else { print('UNLOCKED'); }"
+CHECK_LOCK_JS="print(locked ? 'WIDGETS_ARE_LOCKED' : 'WIDGETS_ARE_UNLOCKED');"
 LOCK_STATUS="$(busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$CHECK_LOCK_JS" 2>&1 || true)"
-if [[ "$LOCK_STATUS" == *LOCKED* ]]; then
+if [[ "$LOCK_STATUS" == *WIDGETS_ARE_LOCKED* ]]; then
     die "Your desktop widgets are locked. Unlock them (right-click desktop → Unlock Widgets) and re-run."
 fi
 
@@ -108,13 +108,14 @@ if (locked) { print('LOCKED'); } else {
     if ($CITY_SET) w.writeConfig('weatherCity', '$CITY');
     w.reloadConfig();
   }
-  print('OK ' + ws.length);
-}"
+  print('CONFIG_OK ' + ws.length);
+}
+if (locked) { print('WIDGETS_ARE_LOCKED'); }"
 OUT="$(busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$JS" 2>&1 || true)"
 case "$OUT" in
-    *LOCKED*) die "Your widgets are locked. Unlock them (right-click desktop → Unlock Widgets) and re-run." ;;
-    *OK*)     ;;
-    *)        die "Couldn't add the widget: $OUT" ;;
+    *WIDGETS_ARE_LOCKED*) die "Your widgets are locked. Unlock them (right-click desktop → Unlock Widgets) and re-run." ;;
+    *CONFIG_OK*)          ;;
+    *)                    die "Couldn't add the widget: $OUT" ;;
 esac
 
 say "Virtual Notch Dynamic Island is active!"
