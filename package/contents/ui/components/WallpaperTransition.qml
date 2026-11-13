@@ -34,6 +34,7 @@ Window {
     property real oldSlideX: 0
     property real dissolveProgress: 0
     property real parallaxProgress: 0
+    property real zoomProgress: 0
 
     readonly property real maxRadius: Math.ceil(Math.sqrt(Math.pow(width / 2, 2) + Math.pow(height / 2, 2)) * 1.08)
 
@@ -91,6 +92,18 @@ Window {
         from: 0.0
         to: 1.0
         duration: 950
+        easing.type: Easing.OutCubic
+        onFinished: transWindow.finishTransition()
+    }
+
+    // 5. Zoom Out Animation (Cinematic pull-back / receding depth zoom)
+    NumberAnimation {
+        id: zoomAnim
+        target: transWindow
+        property: "zoomProgress"
+        from: 0.0
+        to: 1.0
+        duration: 900
         easing.type: Easing.OutCubic
         onFinished: transWindow.finishTransition()
     }
@@ -299,6 +312,48 @@ Window {
         }
     }
 
+    // 5. Zoom Out (Outgoing recedes into distance, incoming zooms out to 1.0)
+    Item {
+        id: zoomLayer
+        anchors.fill: parent
+        visible: transWindow.currentType === "zoom"
+
+        // Incoming Wallpaper: enters from scale 1.12 settling down to 1.00 as it fades in
+        Image {
+            anchors.fill: parent
+            source: transWindow.newWallpaperUrl
+            fillMode: Image.PreserveAspectCrop
+            opacity: transWindow.zoomProgress
+            scale: 1.12 - (0.12 * transWindow.zoomProgress)
+            transformOrigin: Item.Center
+            asynchronous: false
+            cache: true
+        }
+
+        // Outgoing Wallpaper: recedes backwards (scale 1.00 -> 0.78, fading out with depth darkening)
+        Item {
+            anchors.fill: parent
+            opacity: 1.0 - transWindow.zoomProgress
+            scale: 1.0 - (0.22 * transWindow.zoomProgress)
+            transformOrigin: Item.Center
+
+            Image {
+                anchors.fill: parent
+                source: transWindow.oldWallpaperUrl
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: false
+                cache: true
+            }
+
+            // Darkening depth veil as it recedes into the distance
+            Rectangle {
+                anchors.fill: parent
+                color: "#000000"
+                opacity: 0.5 * transWindow.zoomProgress
+            }
+        }
+    }
+
     function startTransition(oldPath, newPath, type, onReady) {
         if (!newPath) return;
 
@@ -307,7 +362,7 @@ Window {
 
         var t = type || "circle";
         if (t === "random") {
-            var options = ["circle", "slide", "dissolve", "parallax"];
+            var options = ["circle", "slide", "dissolve", "parallax", "zoom"];
             t = options[Math.floor(Math.random() * options.length)];
         }
         currentType = t;
@@ -317,6 +372,7 @@ Window {
         oldSlideX = 0;
         dissolveProgress = 0;
         parallaxProgress = 0;
+        zoomProgress = 0;
 
         isRunning = true;
 
@@ -332,6 +388,8 @@ Window {
             dissolveAnim.restart();
         } else if (currentType === "parallax") {
             parallaxAnim.restart();
+        } else if (currentType === "zoom") {
+            zoomAnim.restart();
         } else {
             circleAnim.restart();
         }

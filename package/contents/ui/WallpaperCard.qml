@@ -108,6 +108,7 @@ Item {
                     { id: "slide", label: "Slide" },
                     { id: "dissolve", label: "Dissolve" },
                     { id: "parallax", label: "Parallax Reveal" },
+                    { id: "zoom", label: "Zoom Out" },
                     { id: "random", label: "Random" }
                 ]
 
