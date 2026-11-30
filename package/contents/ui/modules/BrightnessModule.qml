@@ -1,22 +1,29 @@
 import QtQuick
+import org.kde.plasma.private.brightnesscontrolplugin as PowerDevil
 
-/*
- * BrightnessModule.qml
- * Display backlight control directly bound to confirmed hardware state (BUG-012).
- */
 BaseModule {
-    id: brightMod
+    id: root
     moduleId: "brightness"
-    priority: 1
-    preferredAccentColor: host ? host.cWarn : "#ffd75c"
+    preferredAccentColor: host ? host.cAccent : "#c084fc"
 
-    readonly property bool available: host && host.backendBridge && host.backendBridge.brightnessPct !== null
-    readonly property int brightness: (host && host.backendBridge && host.backendBridge.brightnessPct !== null) ? host.backendBridge.brightnessPct : 40
+    PowerDevil.ScreenBrightnessControl { id: control }
+    readonly property alias displays: control.displays
+    readonly property bool available: control.isBrightnessAvailable
+    function setDisplayBrightness(name, value) {
+        if (available) control.setBrightness(name, Math.round(value))
+    }
 
-    function setBrightness(pct) {
-        var clamped = Math.max(1, Math.min(100, pct));
-        if (host && host.backendBridge) {
-            host.backendBridge.setBrightness(clamped);
+    Instantiator {
+        model: control.displays
+        delegate: QtObject {
+            required property int brightness
+            required property int maxBrightness
+            property bool ready: false
+            Component.onCompleted: ready = true
+            onBrightnessChanged: {
+                if (ready && root.moduleEnabled && maxBrightness > 0 && root.host && !root.host.open && root.host.eventQueue)
+                    root.host.eventQueue.postEvent("brightness", "Brightness " + Math.round(100 * brightness / maxBrightness) + "%", 2, 1600, root.preferredAccentColor)
+            }
         }
     }
 }

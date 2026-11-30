@@ -1,27 +1,14 @@
 import QtQuick
+import org.kde.plasma.private.batterymonitor as PowerDevil
 
-/*
- * PowerProfileModule.qml
- * Switches between Power Saver, Balanced and Performance modes directly bound to net.hadess.PowerProfiles (BUG-012).
- */
 BaseModule {
-    id: powerMod
     moduleId: "power"
-    priority: 1
-    preferredAccentColor: host ? host.cAccent : "#c77dff"
-
-    readonly property bool available: host && host.backendBridge && host.backendBridge.powerProfile !== null
-    readonly property string currentProfile: (host && host.backendBridge && host.backendBridge.powerProfile) ? host.backendBridge.powerProfile : "balanced"
-
-    function cycleProfile() {
-        if (currentProfile === "power-saver") setProfile("balanced");
-        else if (currentProfile === "balanced") setProfile("performance");
-        else setProfile("power-saver");
-    }
-
-    function setProfile(p) {
-        if (host && host.backendBridge) {
-            host.backendBridge.setPowerProfile(p);
-        }
+    PowerDevil.PowerProfilesControl { id: control }
+    readonly property bool available: control.isPowerProfileDaemonInstalled && profiles.length > 0
+    readonly property var profiles: control.profiles
+    readonly property string currentProfile: control.activeProfile
+    readonly property string error: control.profileError
+    function setProfile(name) {
+        if (available && profiles.includes(name)) control.setProfile(name)
     }
 }

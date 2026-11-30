@@ -18,10 +18,12 @@ Kirigami.FormLayout {
     property alias cfg_slideAwayEnabled: slideAwayCheck.checked
     property alias cfg_weatherCity: cityField.text
 
+    Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Geometry (px)" }
+
     QQC2.SpinBox {
         id: notchWidthSpin
         Kirigami.FormData.label: "Notch Width (px):"
-        from: 180; to: 500; stepSize: 5
+        from: 80; to: 500; stepSize: 5
     }
 
     QQC2.SpinBox {
@@ -45,7 +47,7 @@ Kirigami.FormLayout {
     QQC2.SpinBox {
         id: notchCornerSpin
         Kirigami.FormData.label: "Notch Corner Radius (px):"
-        from: 4; to: 30; stepSize: 1
+        from: 4; to: Math.min(30, Math.floor(notchHeightSpin.value / 2)); stepSize: 1
     }
 
     QQC2.SpinBox {

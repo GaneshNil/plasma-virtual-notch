@@ -35,7 +35,9 @@ PlasmoidItem {
     readonly property Modules.BrightnessModule brightnessModule: Modules.BrightnessModule { host: root; moduleEnabled: true }
     readonly property Modules.PowerProfileModule powerModule: Modules.PowerProfileModule { host: root; moduleEnabled: true }
     readonly property Components.BackendBridge backendBridge: Components.BackendBridge {
-        token: (Plasmoid.configuration && Plasmoid.configuration.bridgeToken) ? Plasmoid.configuration.bridgeToken : ""
+        clipboardEnabled: root.enableClipboard
+        panelActive: root.open && root.activePage >= 2
+        telemetryActive: root.wantStats
     }
     readonly property Modules.DockerModule dockerModule: Modules.DockerModule { host: root; moduleEnabled: true }
     readonly property Components.WallpaperTransition wallpaperTransitionOverlay: Components.WallpaperTransition { host: root }
@@ -47,55 +49,73 @@ PlasmoidItem {
         Plasmoid.configuration.wallpaperTransition = type;
     }
 
+    readonly property var wallpaperFavorites: Plasmoid.configuration.wallpaperFavorites || []
+    readonly property var recentWallpapers: Plasmoid.configuration.recentWallpapers || []
+    function toggleWallpaperFavorite(path) {
+        const paths = Array.from(wallpaperFavorites);
+        const index = paths.indexOf(path);
+        if (index < 0) paths.unshift(path);
+        else paths.splice(index, 1);
+        Plasmoid.configuration.wallpaperFavorites = paths;
+    }
+
     function triggerWallpaperChange(newPath, explicitType) {
-        if (!backendBridge) return;
-        var oldPath = backendBridge.currentWallpaper;
-        var trans = explicitType || wallpaperTransition || "circle";
+        if (!newPath || !backendBridge.available || wallpaperBusy) return;
+        wallpaperBusy = true;
+        let trans = explicitType || wallpaperTransition;
         if (trans === "random") {
-            var options = ["circle", "slide", "dissolve", "parallax", "zoom"];
+            const options = ["circle", "slide", "dissolve", "parallax", "zoom"];
             trans = options[Math.floor(Math.random() * options.length)];
         }
-
-        if (wallpaperTransitionOverlay) {
-            wallpaperTransitionOverlay.startTransition(oldPath, newPath, trans, function() {
-                backendBridge.setWallpaper(newPath);
+        function apply() {
+            backendBridge.setWallpaper(newPath, function(ok) {
+                wallpaperBusy = false;
+                wallpaperTransitionOverlay.markWallpaperApplied();
+                if (ok) {
+                    const history = Array.from(recentWallpapers).filter(p => p !== newPath);
+                    Plasmoid.configuration.recentWallpapers = [newPath].concat(history).slice(0, 12);
+                    eventQueue.postEvent("wallpaper", newPath.split("/").pop(), 1, 2200, cAccent);
+                }
             });
-        } else {
-            backendBridge.setWallpaper(newPath);
         }
-
-        if (eventQueue) {
-            var baseName = newPath.substring(newPath.lastIndexOf('/') + 1);
-            var dotIdx = baseName.lastIndexOf('.');
-            if (dotIdx > 0) baseName = baseName.substring(0, dotIdx);
-            eventQueue.postEvent("wallpaper", "Wallpaper: " + baseName + " (" + trans + ")", 2, 2800, cAccent);
-        }
+        if (reducedMotion || trans === "none" || !backendBridge.currentWallpaper) apply();
+        else wallpaperTransitionOverlay.startTransition(backendBridge.currentWallpaper, newPath, trans, apply);
     }
+    property bool wallpaperBusy: false
 
-    // ---------- Event Queue & State Arbiter ----------
     readonly property Components.EventQueue eventQueue: Components.EventQueue {
         defaultDurationMs: Plasmoid.configuration.activityDurationMs || 3500
+        defaultAccent: root.cAccent
+        userInteracting: root.open
     }
 
-    // ---------- Palette & Theming (Configurable) ----------
-    readonly property color cBg: Plasmoid.configuration.backgroundColor || "#000000"
-    readonly property color cText: "#e0d4ff"
-    readonly property color cDim: "#6c6c80"
-    readonly property color cAccent: Plasmoid.configuration.accentColor || "#c77dff"
-    readonly property color cPink: Plasmoid.configuration.musicAccentColor || "#ff8fd8"
-    readonly property color cCyan: "#5cf2ff"
-    readonly property color cMic: Plasmoid.configuration.micAccentColor || "#ff9f43"
-    readonly property color cGood: "#5cffa0"
-    readonly property color cWarn: "#ffd75c"
-    readonly property color cHot: "#ff5c8a"
+    readonly property color cBg: Plasmoid.configuration.backgroundColor || "#0b0c10"
+    readonly property color cSurface: "#17191f"
+    readonly property color cRaised: "#272a32"
+    readonly property color cText: "#f5f5f7"
+    readonly property color cDim: "#b9bbc4"
+    readonly property color cMuted: "#999da9"
+    readonly property color cAccent: Plasmoid.configuration.systemAccent ? Kirigami.Theme.highlightColor : Plasmoid.configuration.accentColor
+    readonly property color cPink: Plasmoid.configuration.musicAccentColor
+    readonly property color cCyan: cAccent
+    readonly property color cMic: Plasmoid.configuration.micAccentColor
+    readonly property color cGood: "#7edaa4"
+    readonly property color cWarn: "#f5c767"
+    readonly property color cHot: "#fb8092"
     readonly property string monoFont: Kirigami.Theme.fixedWidthFont.family
-    readonly property bool rimGlowEnabled: Plasmoid.configuration.rimGlowEnabled !== undefined ? Plasmoid.configuration.rimGlowEnabled : true
-    readonly property real customBackgroundOpacity: Plasmoid.configuration.customBackgroundOpacity !== undefined ? Plasmoid.configuration.customBackgroundOpacity : 1.0
+    readonly property bool rimGlowEnabled: Plasmoid.configuration.rimGlowEnabled
+    readonly property real customBackgroundOpacity: Plasmoid.configuration.customBackgroundOpacity
+    readonly property bool reducedMotion: Plasmoid.configuration.reducedMotion || Kirigami.Units.longDuration === 0
+    readonly property bool artworkAccentEnabled: Plasmoid.configuration.artworkAccentEnabled
+    readonly property bool compactLayout: Plasmoid.configuration.compactLayout
+    readonly property int motionFast: reducedMotion ? 0 : Kirigami.Units.shortDuration
+    readonly property int motionPanel: reducedMotion ? 0 : Kirigami.Units.longDuration
+    readonly property int motionMorph: Math.round(motionPanel * 1.5)
 
     // ---------- Geometry (Configurable) (Fix BUG-032: Allow 0 value) ----------
-    readonly property int notchW: Plasmoid.configuration.notchWidth !== undefined ? Plasmoid.configuration.notchWidth : 250
+    readonly property int notchW: Plasmoid.configuration.notchWidth !== undefined ? Plasmoid.configuration.notchWidth : 136
     readonly property int notchH: Plasmoid.configuration.notchHeight !== undefined ? Plasmoid.configuration.notchHeight : 32
-    readonly property int cardW: Plasmoid.configuration.cardWidth !== undefined ? Plasmoid.configuration.cardWidth : 380
+    readonly property int cardW: Plasmoid.configuration.cardWidth !== undefined ? Plasmoid.configuration.cardWidth : 420
     readonly property int fillet: Plasmoid.configuration.filletRadius !== undefined ? Plasmoid.configuration.filletRadius : 10
     readonly property int notchCornerRadius: Plasmoid.configuration.notchCornerRadius !== undefined ? Plasmoid.configuration.notchCornerRadius : 14
     readonly property int cardCornerRadius: Plasmoid.configuration.cardCornerRadius !== undefined ? Plasmoid.configuration.cardCornerRadius : 26
@@ -119,7 +139,21 @@ PlasmoidItem {
     readonly property bool micActive: enableMicrophone && !!micModule && micModule.isMicInUse
     readonly property int hoverLevel: Plasmoid.configuration.hover
     property bool open: false
-    readonly property bool wantStats: open && enableSystemMonitor
+    onOpenChanged: {
+        if (!open && backendBridge) {
+            backendBridge.clearCachedClipboard();
+        }
+    }
+    readonly property int activePage: islandWidget.cardContent.currentCardIndex
+    readonly property bool wantStats: open && activePage === 0 && enableSystemMonitor
+    readonly property bool gpuSleeping: gpuBase === "gpu/gpu0" && backendBridge.gpuSuspended
+    readonly property string cpuThermalState: {
+        if (v_cpuTemp === null) return "";
+        const h = backendBridge.thermal;
+        if (h.critical != null && v_cpuTemp >= h.critical) return "Critical";
+        if (h.high != null && v_cpuTemp >= h.high) return "Elevated";
+        return h.high != null ? "Normal" : "";
+    }
 
     // Media (MPRIS) delegated to MediaModule (BUG-021 fix: eliminate duplicate model & events)
     readonly property var player: mediaModule ? mediaModule.player : null
@@ -148,7 +182,7 @@ PlasmoidItem {
     onHoverLevelChanged: {
         if (hoverLevel === 3) { if (!open) dwell.restart(); }
         else if (hoverLevel === 1) { dwell.stop(); open = false; }
-        else if (hoverLevel === 2) { dwell.stop(); }
+        else if (hoverLevel === 2) { if (!open) dwell.stop(); }
         else { dwell.stop(); open = false; }
     }
 
@@ -156,30 +190,29 @@ PlasmoidItem {
     readonly property string gpuBase: Plasmoid.configuration.gpuSensor || ""
     readonly property string batBase: Plasmoid.configuration.batterySensor || ""
     readonly property bool hasGpu: gpuBase !== ""
-    readonly property bool hasBattery: batBase !== ""
+    readonly property bool hasBattery: batBase !== "" || (!!batteryModule && batteryModule.hasBattery)
     readonly property string fanId: Plasmoid.configuration.fanSensor || ""
     readonly property string ssdId: Plasmoid.configuration.ssdSensor || ""
     readonly property bool hasFan: fanId !== ""
     readonly property bool hasSsd: ssdId !== ""
 
-    Sensors.Sensor { id: cpuTemp;  sensorId: "cpu/all/averageTemperature"; updateRateLimit: root.open ? 1500 : 5000; enabled: root.enableSystemMonitor }
+    Sensors.Sensor { id: cpuTemp;  sensorId: "cpu/all/averageTemperature"; updateRateLimit: 1500; enabled: root.wantStats }
     Sensors.Sensor { id: cpuUse;   sensorId: "cpu/all/usage"; updateRateLimit: 1500; enabled: root.wantStats }
     Sensors.Sensor { id: gpuTemp;  sensorId: root.gpuBase ? root.gpuBase + "/temperature" : ""; updateRateLimit: 1500; enabled: root.wantStats && root.hasGpu }
     Sensors.Sensor { id: gpuUse;   sensorId: root.gpuBase ? root.gpuBase + "/usage" : ""; updateRateLimit: 1500; enabled: root.wantStats && root.hasGpu }
     Sensors.Sensor { id: ramUsed;  sensorId: "memory/physical/used"; updateRateLimit: 1500; enabled: root.wantStats }
     Sensors.Sensor { id: ramPct;   sensorId: "memory/physical/usedPercent"; updateRateLimit: 1500; enabled: root.wantStats }
     // Fix BUG-023: Enable battery sensors whenever battery indicator or stats tab is requested
-    Sensors.Sensor { id: batPct;   sensorId: root.batBase ? root.batBase + "/chargePercentage" : ""; updateRateLimit: 1500; enabled: root.hasBattery && (root.wantStats || root.enableBattery) }
-    Sensors.Sensor { id: batRate;  sensorId: root.batBase ? root.batBase + "/chargeRate" : ""; updateRateLimit: 1500; enabled: root.hasBattery && (root.wantStats || root.enableBattery) }
+    Sensors.Sensor { id: batPct;   sensorId: root.batBase ? root.batBase + "/chargePercentage" : ""; updateRateLimit: 1500; enabled: root.batBase !== "" && root.wantStats }
     Sensors.Sensor { id: fan;      sensorId: root.fanId; updateRateLimit: 1500; enabled: root.wantStats && root.hasFan }
     Sensors.Sensor { id: ssdTemp;  sensorId: root.ssdId; updateRateLimit: 1500; enabled: root.wantStats && root.hasSsd }
     Sensors.Sensor { id: uptime;   sensorId: "os/system/uptime"; updateRateLimit: 1500; enabled: root.wantStats }
 
     // Fix BUG-031: Never fabricate 0 for missing or unreadable sensors; return null
     function num(s) {
-        if (!s || !s.enabled) return null;
+        if (!s || !s.enabled || s.status !== Sensors.Sensor.Ready || s.value == null || s.value === "") return null;
         const v = Number(s.value);
-        return isNaN(v) ? null : v;
+        return Number.isFinite(v) ? v : null;
     }
     readonly property var v_cpuTemp: num(cpuTemp)
     readonly property var v_cpuUse: num(cpuUse)
@@ -187,8 +220,7 @@ PlasmoidItem {
     readonly property var v_gpuUse: num(gpuUse)
     readonly property var v_ramUsed: num(ramUsed)
     readonly property var v_ramPct: num(ramPct)
-    readonly property var v_batPct: num(batPct)
-    readonly property var v_batRate: num(batRate)
+    readonly property var v_batPct: (batteryModule && batteryModule.hasBattery && batteryModule.percent !== null) ? batteryModule.percent : num(batPct)
     readonly property var v_fan: num(fan)
     readonly property var v_ssdTemp: num(ssdTemp)
     readonly property var v_uptime: num(uptime)
@@ -269,7 +301,7 @@ PlasmoidItem {
     }
     Timer { id: weatherRetry; interval: 60000; onTriggered: root.refreshWeather() }
 
-    function tempColor(t) { return (t !== null && t >= 80) ? cHot : (t !== null && t >= 62) ? cWarn : cGood; }
+    function tempColor(t) { return t === null ? cMuted : cAccent; }
     function loadColor(p) { return (p !== null && p >= 85) ? cHot : (p !== null && p >= 60) ? cWarn : cAccent; }
 
     // =====================================================================
@@ -277,17 +309,33 @@ PlasmoidItem {
     // =====================================================================
     readonly property int configActiveTab: Plasmoid.configuration.activeTab !== undefined ? Plasmoid.configuration.activeTab : -1
     onConfigActiveTabChanged: {
-        if (configActiveTab >= 0 && islandWidget && islandWidget.cardContent) {
+        if (configActiveTab >= 0 && configActiveTab < 4 && islandWidget && islandWidget.cardContent) {
             islandWidget.cardContent.currentCardIndex = configActiveTab;
+        }
+    }
+    readonly property string configToggleCommand: Plasmoid.configuration.toggleCommand || ""
+    property bool _toggleReady: false
+    Component.onCompleted: Qt.callLater(function() { _toggleReady = true; })
+    onConfigToggleCommandChanged: {
+        if (!_toggleReady || !configToggleCommand) return;
+        const parts = configToggleCommand.split(":");
+        const tabIdx = parseInt(parts[0], 10);
+        if (!Number.isInteger(tabIdx) || tabIdx < 0 || tabIdx > 3 || !islandWidget || !islandWidget.cardContent) return;
+        if (root.open && root.activePage === tabIdx) {
+            root.open = false;
+        } else {
+            islandWidget.cardContent.currentCardIndex = tabIdx;
+            root.open = true;
         }
     }
 
     Window {
         id: overlay
-        width: Math.max(root.cardW + 2 * root.fillet + 80, 600)
-        height: 540
+        title: "Virtual Notch Capsule"
+        width: Math.ceil(Math.max(islandWidget.width, islandWidget.targetWidth)) + 2 * root.fillet + 2
+        height: Math.ceil(Math.max(islandWidget.height, islandWidget.targetHeight)) + 2
         color: "transparent"
-        flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus | (root.open ? 0 : Qt.WindowTransparentForInput)
+        flags: Qt.FramelessWindowHint | (root.open ? 0 : Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
         visible: true
 
         LayerShell.Window.layer: LayerShell.Window.LayerTop

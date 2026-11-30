@@ -14,6 +14,7 @@ Kirigami.FormLayout {
     property alias cfg_enableNetwork: netCheck.checked
     property alias cfg_enableBluetooth: btCheck.checked
     property alias cfg_enableBattery: batCheck.checked
+    property alias cfg_enableClipboard: clipboardCheck.checked
     property alias cfg_enableWeather: weatherCheck.checked
 
     Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Active Features" }
@@ -67,9 +68,15 @@ Kirigami.FormLayout {
     }
 
     QQC2.CheckBox {
+        id: clipboardCheck
+        Kirigami.FormData.label: "Clipboard History (Opt-In):"
+        text: "Fetch Klipper history on demand when Clipboard view is opened"
+    }
+
+    QQC2.CheckBox {
         id: weatherCheck
         Kirigami.FormData.label: "Weather (Open-Meteo):"
-        text: "Current weather conditions and temperature"
+        text: "Current weather conditions and temperature (set Weather City in General)"
     }
 }
 

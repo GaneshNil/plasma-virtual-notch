@@ -14,17 +14,18 @@ BaseModule {
     readonly property bool isOperational: BluezQt.Manager ? BluezQt.Manager.bluetoothOperational : false
     readonly property bool isBluetoothBlocked: BluezQt.Manager ? BluezQt.Manager.bluetoothBlocked : false
 
-    // Safely derive connected devices from BluezQt.Manager.devices list
-    readonly property var connectedDevices: {
-        if (!BluezQt.Manager || !BluezQt.Manager.devices) return [];
-        var list = [];
-        var devs = BluezQt.Manager.devices;
-        for (var i = 0; i < devs.length; i++) {
-            if (devs[i] && devs[i].connected) {
-                list.push(devs[i]);
-            }
-        }
-        return list;
+    readonly property bool available: !!BluezQt.Manager && BluezQt.Manager.operational && BluezQt.Manager.adapters.length > 0
+    readonly property var connectedDevices: (BluezQt.Manager && BluezQt.Manager.connectedDevices) ? BluezQt.Manager.connectedDevices : []
+    readonly property var pairedDevices: (BluezQt.Manager && BluezQt.Manager.devices) ? Array.from(BluezQt.Manager.devices).filter(device => device && device.paired) : []
+    property var previousAddresses: []
+    property bool ready: false
+    Timer { interval: 1500; running: true; onTriggered: btMod.ready = true }
+    onConnectedDevicesChanged: {
+        const devices = Array.from(connectedDevices || []).filter(Boolean)
+        const added = devices.find(device => !previousAddresses.includes(device.address))
+        previousAddresses = devices.map(device => device.address)
+        if (added && ready && moduleEnabled && host && !host.open && host.eventQueue)
+            host.eventQueue.postEvent("bluetooth", (added.name || added.address || "Device") + " connected", 1, 2200, host.cAccent)
     }
 
     readonly property bool hasConnectedDevices: connectedDevices.length > 0

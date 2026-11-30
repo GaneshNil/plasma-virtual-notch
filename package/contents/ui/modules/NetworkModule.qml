@@ -15,6 +15,10 @@ BaseModule {
         id: handler
     }
 
+    PlasmaNM.AvailableDevices { id: devices }
+    readonly property bool available: devices.wirelessDeviceAvailable && enabledConnections.networkingEnabled && enabledConnections.wirelessHwEnabled
+    readonly property alias actions: handler
+
     PlasmaNM.ConnectionIcon {
         id: connIcon
     }

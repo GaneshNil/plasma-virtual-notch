@@ -1,0 +1,104 @@
+Isolated Qt controls and native state
+TEST click Media true true
+TEST track Canopy Study true true
+TEST click Pause true true
+TEST playback false
+TEST click Controls true true
+TEST audio Studio Studio_microphone 100 false
+TEST click Output true true
+TEST mute true
+TEST click Audio devices true true
+TEST click Headphones_with_a_long_desktop_endpoint_name true true
+TEST sink Headphones_with_a_long_desktop_endpoint_name
+TEST click Wallpapers true true
+TEST gallery true 3
+TEST click Add to favorites true true
+TEST favorites 1
+TEST click Apply true true
+TEST applied /tmp/island-qa/assets/Canopee.jpg 1 
+TEST click Folder true true
+TEST click Back to gallery true true
+TEST click Controls true true
+TEST click Notifications true true
+TEST click Stats true true
+TEST preempt notifications
+TEST restore volume
+TEST protect false
+TEST click Controls true true
+TEST adjust  level 64 true
+TEST adjust Studio_microphone level 67 true
+TEST click Input true true
+TEST audio levels 64 67 true
+TEST click DND off true false
+TEST DND false false
+TEST click DND on false null
+TEST click Media true true
+TEST click Play true true
+TEST seek 30241000
+TEST mic true [Studio capture]
+TEST click Controls false null
+TEST external 72
+
+Two players and a second input
+MULTI start Canopy Study true
+MULTI next Evening study true
+MULTI previous Canopy Study
+MULTI players 3
+MULTI selected Dragon Player 2
+MULTI source Desk_microphone
+MULTI transition circle /tmp/island-qa/assets/Cascade.jpg false 
+MULTI transition slide /tmp/island-qa/assets/Canopee.jpg false 
+MULTI transition dissolve /tmp/island-qa/assets/Cascade.jpg false 
+MULTI transition parallax /tmp/island-qa/assets/Canopee.jpg false 
+MULTI transition zoom /tmp/island-qa/assets/Cascade.jpg false 
+MULTI transition random /tmp/island-qa/assets/Canopee.jpg false 
+
+Plasma session and restart
+SESSION boot 0 false
+SESSION dnd available true
+SESSION inhibited true true
+SESSION restored false
+SESSION notices 0
+SESSION boot 1 false
+
+Disposable clipboard and gallery
+EXTRA history [Island beta,Island alpha]
+EXTRA cancelled 2
+EXTRA cleared 0
+EXTRA search 1
+EXTRA removed 0
+EXTRA recent 1
+EXTRA parent /tmp/island-qa
+EXTRA use folder /tmp/island-qa/assets
+EXTRA reduce 0
+EXTRA right 1
+EXTRA escape false
+
+Physical devices
+HARDWARE WiFi true
+HARDWARE Bluetooth true 2
+HARDWARE confirm power-saver
+
+Physical connections
+RADIO wifi disconnected true
+RADIO wifi restored true
+RADIO bluetooth disconnected true
+RADIO bluetooth restored true
+
+Physical radio toggles
+RADIO wifi disconnected true
+RADIO wifi restored true
+RADIO bluetooth disconnected true
+RADIO bluetooth restored true
+
+Independent PipeWire readback
+Volume: front-left: 41943 /  64% / -11.63 dB,   front-right: 41943 /  64% / -11.63 dB
+        balance 0.00
+Volume: front-left: 43909 /  67% / -10.44 dB,   front-right: 43909 /  67% / -10.44 dB
+        balance 0.00
+Mute: yes
+island_headset
+
+Independent Plasma readback
+Canopee.jpg
+org.kde.systemsettings

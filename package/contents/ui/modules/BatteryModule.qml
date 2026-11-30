@@ -1,24 +1,23 @@
 import QtQuick
+import org.kde.plasma.private.battery as Battery
 
-/*
- * BatteryModule.qml
- * Battery percentage, charging status and AC power detection.
- * Fixes BUG-040: Removed dead private.battery import.
- */
 BaseModule {
-    id: batMod
+    id: battery
     moduleId: "battery"
     priority: 2
-    preferredAccentColor: host ? host.cGood : "#5cffa0"
+    preferredAccentColor: host ? host.cGood : "#7edaa4"
 
-    readonly property bool hasBattery: host ? host.hasBattery : false
-    readonly property real percent: host ? host.v_batPct : 0
-    readonly property bool isCharging: host ? (host.v_batRate > 0.5) : false
-
-    onIsChargingChanged: {
-        if (moduleEnabled && host && host.eventQueue && hasBattery) {
-            var msg = isCharging ? "Charging: " + Math.round(percent) + "%" : "On Battery: " + Math.round(percent) + "%";
-            host.eventQueue.postEvent("battery", msg, 2, 3000, isCharging ? preferredAccentColor : (percent < 20 ? host.cHot : host.cWarn));
-        }
+    Battery.BatteryControlModel { id: model }
+    readonly property bool hasBattery: model.hasInternalBatteries
+    readonly property var percent: hasBattery ? model.percent : null
+    readonly property string chargeState: !hasBattery ? "" :
+        model.state === Battery.BatteryControlModel.Charging ? "Charging" :
+        model.state === Battery.BatteryControlModel.Discharging ? "On battery" :
+        model.state === Battery.BatteryControlModel.FullyCharged ? "Fully charged" : ""
+    property string previousState: ""
+    onChargeStateChanged: {
+        if (previousState && chargeState && moduleEnabled && host && host.eventQueue && percent !== null)
+            host.eventQueue.postEvent("battery", chargeState + " · " + percent + "%", priority, 3000, preferredAccentColor)
+        previousState = chargeState
     }
 }

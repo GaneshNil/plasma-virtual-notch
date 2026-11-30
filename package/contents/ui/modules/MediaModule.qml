@@ -14,7 +14,8 @@ BaseModule {
     preferredAccentColor: host ? host.cPink : "#ff8fd8"
 
     Mpris.Mpris2Model { id: mprisModel }
-    readonly property var player: mprisModel.currentPlayer
+    readonly property alias players: mprisModel
+    readonly property var player: moduleEnabled ? mprisModel.currentPlayer : null
     readonly property bool hasPlayer: !!player
     readonly property bool isPlaying: hasPlayer && player.playbackStatus === Mpris.PlaybackStatus.Playing
     readonly property string trackTitle: player ? (player.track || "") : ""
@@ -32,10 +33,8 @@ BaseModule {
         if (!player) return;
         if (isPlaying) {
             if (canPause) player.Pause();
-            else if (canControl) player.PlayPause();
         } else {
             if (canPlay) player.Play();
-            else if (canControl) player.PlayPause();
         }
     }
 

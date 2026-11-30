@@ -10,13 +10,13 @@
     </entry>
     <!-- Notch Geometry -->
     <entry name="notchWidth" type="Int">
-      <default>250</default>
+      <default>136</default>
     </entry>
     <entry name="notchHeight" type="Int">
       <default>32</default>
     </entry>
     <entry name="cardWidth" type="Int">
-      <default>380</default>
+      <default>420</default>
     </entry>
     <entry name="filletRadius" type="Int">
       <default>10</default>
@@ -28,15 +28,23 @@
       <default>26</default>
     </entry>
 
+    <entry name="activeTab" type="Int"><default>-1</default></entry>
+    <entry name="toggleCommand" type="String"><default></default></entry>
+    <entry name="wallpaperFavorites" type="StringList"><default></default></entry>
+    <entry name="recentWallpapers" type="StringList"><default></default></entry>
+    <entry name="reducedMotion" type="Bool"><default>false</default></entry>
+    <entry name="systemAccent" type="Bool"><default>false</default></entry>
+    <entry name="artworkAccentEnabled" type="Bool"><default>true</default></entry>
+    <entry name="compactLayout" type="Bool"><default>false</default></entry>
     <!-- Appearance & Theme -->
     <entry name="backgroundColor" type="Color">
-      <default>#000000</default>
+      <default>#0b0c10</default>
     </entry>
     <entry name="accentColor" type="Color">
-      <default>#c77dff</default>
+      <default>#c084fc</default>
     </entry>
     <entry name="musicAccentColor" type="Color">
-      <default>#ff8fd8</default>
+      <default>#edafc6</default>
     </entry>
     <entry name="micAccentColor" type="Color">
       <default>#ff9f43</default>

@@ -12,12 +12,35 @@ BaseModule {
     priority: 3
     preferredAccentColor: host ? host.cCyan : "#5cf2ff"
 
+    NotificationManager.Settings { id: settings; live: true }
+    readonly property bool dndAvailable: NotificationManager.Server.valid
+    readonly property bool inhibited: NotificationManager.Server.inhibited
+    readonly property bool manualDnd: {
+        const until = settings.notificationsInhibitedUntil;
+        if (!until || typeof until.getTime !== "function") return false;
+        const ts = until.getTime();
+        return Number.isFinite(ts) && ts > Date.now();
+    }
+    function toggleDnd() {
+        if (!dndAvailable || (inhibited && !manualDnd)) return
+        if (manualDnd) {
+            settings.notificationsInhibitedUntil = undefined
+        } else {
+            const until = new Date()
+            until.setFullYear(until.getFullYear() + 1)
+            settings.notificationsInhibitedUntil = until
+        }
+        settings.save()
+    }
+
     NotificationManager.Notifications {
         id: notificationsModel
+        showExpired: true
         showJobs: false
         showNotifications: true
     }
 
+    readonly property bool hasExpired: notificationsModel.expiredNotificationsCount > 0
     readonly property int count: notificationsModel.count
     readonly property bool hasNotifications: count > 0
     property var notificationList: []
@@ -30,7 +53,9 @@ BaseModule {
             var summary = notificationsModel.data(idx, NotificationManager.Notifications.SummaryRole) || "Notification";
             var body = notificationsModel.data(idx, NotificationManager.Notifications.BodyRole) || "";
             var app = notificationsModel.data(idx, NotificationManager.Notifications.ApplicationNameRole) || "System";
-            items.push({ row: i, summary: summary, body: body, app: app });
+            items.push({ row: i, summary: summary, body: body, app: app,
+                actionable: !!notificationsModel.data(idx, NotificationManager.Notifications.HasDefaultActionRole),
+                closable: !!notificationsModel.data(idx, NotificationManager.Notifications.ClosableRole) });
         }
         notificationList = items;
     }
@@ -76,7 +101,7 @@ BaseModule {
 
     function clearAll() {
         if (notificationsModel) {
-            notificationsModel.clear(0);
+            notificationsModel.clear(NotificationManager.Notifications.ClearExpired);
         }
     }
 }
