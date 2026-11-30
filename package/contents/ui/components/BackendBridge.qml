@@ -168,6 +168,13 @@ QtObject {
         triggeredOnStart: true
         onTriggered: bridge.loadState()
     }
+    function _applyDockerState(dockerObj) {
+        if (dockerObj !== undefined && dockerObj) {
+            bridge.dockerRunning = !!dockerObj.running;
+            bridge.dockerStatus = dockerObj.status || (dockerObj.running ? "Docker Running" : "Docker Stopped");
+        }
+    }
+
     property var thermalTimer: Timer {
         interval: 5000
         repeat: true
@@ -177,6 +184,9 @@ QtObject {
             if (!bridge.telemetryActive) return;
             bridge.thermal = !err && data ? data : {};
             bridge.gpuSuspended = bridge.thermal.gpu_suspended === true;
+            if (!err && data) {
+                bridge._applyDockerState(data.docker);
+            }
         })
     }
 
@@ -374,10 +384,7 @@ QtObject {
                 if (res.brightness_pct !== undefined) bridge.brightnessPct = res.brightness_pct;
                 if (res.wifi_enabled !== undefined) bridge.wifiEnabled = res.wifi_enabled;
                 if (res.bt_powered !== undefined) bridge.btPowered = res.bt_powered;
-                if (res.docker !== undefined && res.docker) {
-                    bridge.dockerRunning = !!res.docker.running;
-                    bridge.dockerStatus = res.docker.status || (res.docker.running ? "Docker Running" : "Docker Stopped");
-                }
+                bridge._applyDockerState(res.docker);
                 if (res.current_wallpaper !== undefined) bridge.currentWallpaper = res.current_wallpaper;
             }
         });

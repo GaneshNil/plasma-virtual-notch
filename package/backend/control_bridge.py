@@ -521,42 +521,77 @@ def toggle_island_tab(bus_provider, tab_index=3):
             return {"ok": False, "error": "dbus_script_failed"}, 502
 
 
-def check_docker_status():
-    """Checks if Docker / Docker Desktop daemon is actually running on this system."""
-    user_home = os.path.expanduser("~")
-    socket_candidates = [
-        os.path.join(user_home, ".docker/desktop/docker.sock"),
-        os.path.join(user_home, ".docker/run/docker.sock"),
-        "/var/run/docker.sock",
-    ]
-    for sock in socket_candidates:
-        if os.path.exists(sock):
+def _query_running_docker_containers(sock_path, timeout=0.4):
+    """Query the Docker Engine HTTP API over a Unix socket for active containers."""
+    if not sock_path or not os.path.exists(sock_path):
+        return None
+    s = None
+    try:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        s.connect(sock_path)
+        s.sendall(b"GET /containers/json HTTP/1.0\r\nHost: localhost\r\n\r\n")
+        chunks = []
+        total = 0
+        max_bytes = 512 * 1024
+        while total < max_bytes:
+            chunk = s.recv(4096)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+        raw = b"".join(chunks).decode("utf-8", "replace")
+        head, sep, body = raw.partition("\r\n\r\n")
+        if not sep:
+            return None
+        status_line = head.splitlines()[0] if head else ""
+        if " 200 " not in status_line:
+            return None
+        parsed = json.loads(body)
+        return len(parsed) if isinstance(parsed, list) else None
+    except Exception:
+        return None
+    finally:
+        if s is not None:
             try:
-                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                s.settimeout(0.5)
-                s.connect(sock)
                 s.close()
-                is_desktop = "desktop" in sock
-                return {
-                    "running": True,
-                    "type": "desktop" if is_desktop else "daemon",
-                    "status": "Docker Desktop Running" if is_desktop else "Docker Running",
-                }
-            except Exception:
+            except OSError:
                 pass
 
-    try:
-        proc = subprocess.run(
-            ["pgrep", "-x", "dockerd|docker-desktop|com.docker.back"],
-            capture_output=True,
-            timeout=1,
-        )
-        if proc.returncode == 0 and proc.stdout.strip():
-            return {"running": True, "type": "process", "status": "Docker Running"}
-    except Exception:
-        pass
 
-    return {"running": False, "type": None, "status": "Docker Stopped"}
+def check_docker_status(user_home=None, runtime_sockets=None):
+    """Report Docker running only when Docker Desktop is active or containers are running."""
+    home = user_home or os.path.expanduser("~")
+    candidates = runtime_sockets if runtime_sockets is not None else [
+        ("desktop", os.path.join(home, ".docker/desktop/docker.sock")),
+        ("daemon", os.path.join(home, ".docker/run/docker.sock")),
+        ("daemon", "/var/run/docker.sock"),
+    ]
+    for kind, sock in candidates:
+        count = _query_running_docker_containers(sock)
+        if count is None:
+            continue
+        if kind == "desktop":
+            status = f"Docker Desktop ({count} running)" if count > 0 else "Docker Desktop Running"
+            return {"running": True, "type": "desktop", "containers": count, "status": status}
+        if count > 0:
+            label = "1 container" if count == 1 else f"{count} containers"
+            return {"running": True, "type": "daemon", "containers": count, "status": label}
+        return {"running": False, "type": "daemon", "containers": 0, "status": "Docker Stopped"}
+
+    for proc_name in ("docker-desktop", "com.docker.back"):
+        try:
+            proc = subprocess.run(
+                ["pgrep", "-x", proc_name],
+                capture_output=True,
+                timeout=1,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return {"running": True, "type": "desktop", "containers": 0, "status": "Docker Desktop Running"}
+        except Exception:
+            pass
+
+    return {"running": False, "type": None, "containers": 0, "status": "Docker Stopped"}
 
 
 def hardware_thermal_state(sys_root=Path("/sys")):
@@ -931,7 +966,9 @@ class HardenedBridgeHandler(BaseHTTPRequestHandler):
                     },
                 )
             elif route_path == "/api/thermal":
-                self._send_json(200, hardware_thermal_state())
+                thermal_payload = hardware_thermal_state()
+                thermal_payload["docker"] = check_docker_status()
+                self._send_json(200, thermal_payload)
             elif route_path == "/api/state":
                 data, code = get_system_state(config, bus_provider)
                 self._send_json(code, data)

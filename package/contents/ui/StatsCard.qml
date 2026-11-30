@@ -20,6 +20,7 @@ FocusScope {
     palette.mid: n.cRaised
     palette.dark: n.cSurface
     property int currentCardIndex: 0
+    property int targetContentWidth: n.cardW
     readonly property var tabs: ["Stats", "Media", "Controls", "Wallpapers"]
     readonly property int inset: n.compactLayout ? 14 : 20
     readonly property color accent: currentCardIndex === 1 && page.item ? (page.item.viewAccent || n.cAccent) : n.cAccent
@@ -160,7 +161,7 @@ FocusScope {
                     height: parent.height - 6
                     radius: height / 2
                     color: card.n.cRaised
-                    Behavior on x { NumberAnimation { duration: card.n.motionPanel; easing.type: Easing.OutCubic } }
+                    Behavior on x { NumberAnimation { duration: card.n.motionMorph; easing.type: Easing.OutCubic } }
                 }
                 Row {
                     anchors.fill: parent
@@ -217,14 +218,15 @@ FocusScope {
             Controls.ScrollBar.vertical: Controls.ScrollBar {}
             Loader {
                 id: page
-                width: parent.width
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.max(200, card.targetContentWidth - card.inset * 2)
                 active: card.n.open && card.visible
                 sourceComponent: [statsComponent, mediaComponent, controlsComponent, wallsComponent][card.currentCardIndex]
                 onLoaded: {
                     viewport.contentY = 0
                     if (card.n.motionPanel > 0) reveal.restart()
                 }
-                NumberAnimation { id: reveal; target: page; property: "opacity"; from: 0.25; to: 1; duration: card.n.motionPanel; easing.type: Easing.OutCubic }
+                NumberAnimation { id: reveal; target: page; property: "opacity"; from: 0; to: 1; duration: card.n.motionPanel; easing.type: Easing.OutCubic }
             }
         }
     }

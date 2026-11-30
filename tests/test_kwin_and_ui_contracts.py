@@ -101,6 +101,34 @@ assert(calls[0].script.includes("readConfig('hover',0))!==1"));
 // 9. windowRemoved clears overlay safely
 sandbox._onRemoved(overlay);
 assert.strictEqual(sandbox.sandbox_state().overlay, null);
+
+// 10. Real Plasma 6 Wayland LayerShell window: empty caption + resourceName "plasmashell", NOT panels/docks
+const topPanel = {
+    caption: "", resourceName: "plasmashell", dock: true, desktopWindow: false, specialWindow: true,
+    appletPopup: false, popupWindow: false, notification: false, criticalNotification: false,
+    onScreenDisplay: false, dialog: false, menu: false, tooltip: false,
+    skipTaskbar: true, skipPager: true,
+    output: { geometry: { x: 0, y: 0, width: 1920, height: 1080 } },
+    frameGeometry: { x: 0, y: 0, width: 1920, height: 38 },
+};
+const layerNotch = {
+    caption: "", resourceName: "plasmashell", dock: false, desktopWindow: false, specialWindow: false,
+    appletPopup: false, popupWindow: false, notification: false, criticalNotification: false,
+    onScreenDisplay: false, dialog: false, menu: false, tooltip: false,
+    skipTaskbar: true, skipPager: true,
+    output: { geometry: { x: 0, y: 0, width: 1920, height: 1080 } },
+    frameGeometry: { x: 739, y: 0, width: 442, height: 34 },
+};
+sandbox.workspace.stackingOrder = [topPanel, layerNotch];
+sandbox.workspace.cursorPos = { x: 960, y: 1 };
+sandbox._onMove();
+assert.strictEqual(sandbox.sandbox_state().overlay, layerNotch);
+assert.strictEqual(sandbox.sandbox_state().level, 3);
+// Expanded card opens; moving down onto Media / Controls / Wallpapers tab bar (dy=95) MUST keep level 3!
+layerNotch.frameGeometry = { x: 739, y: 0, width: 442, height: 320 };
+sandbox.workspace.cursorPos = { x: 1050, y: 95 };
+sandbox._onMove();
+assert.strictEqual(sandbox.sandbox_state().level, 3);
 console.log("KWIN_JS_OK");
 """
         res = subprocess.run([node, "-e", harness, KWIN_JS], capture_output=True, text=True, check=True)
@@ -127,11 +155,19 @@ class TestQmlUiAndSchemaContracts(unittest.TestCase):
         self.assertIn("closeIslandButton", stats)
         self.assertIn("Accessible.PageTabList", stats)
         self.assertIn("Qt.Key_Tab", stats)
+        self.assertIn("targetContentWidth", stats)
 
         island = self._read_ui("Island.qml")
         self.assertIn("Accessible.Pane", island)
         self.assertIn("Easing.OutCubic", island)
         self.assertIn("preferences-desktop-wallpaper-symbolic", island)
+        self.assertIn("cardHovered", island)
+        self.assertIn("tabMorphActive", island)
+
+        main_qml = self._read_ui("main.qml")
+        self.assertIn("leaveCloseTimer", main_qml)
+        self.assertIn("cardHovered", main_qml)
+        self.assertIn("shrinkWindowTimer", main_qml)
 
         telemetry = self._read_ui("TelemetryPanel.qml")
         self.assertNotIn("(panel.width - 37) / 2", telemetry)

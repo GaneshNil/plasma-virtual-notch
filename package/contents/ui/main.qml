@@ -139,9 +139,29 @@ PlasmoidItem {
     readonly property bool micActive: enableMicrophone && !!micModule && micModule.isMicInUse
     readonly property int hoverLevel: Plasmoid.configuration.hover
     property bool open: false
+    property bool openedByCommand: false
+    readonly property bool cardHovered: open && (islandWidget.cardHovered || hoverLevel === 2 || hoverLevel === 3)
     onOpenChanged: {
-        if (!open && backendBridge) {
-            backendBridge.clearCachedClipboard();
+        if (!open) {
+            openedByCommand = false;
+            leaveCloseTimer.stop();
+            if (backendBridge) {
+                backendBridge.clearCachedClipboard();
+            }
+        } else {
+            dwell.stop();
+            if (!cardHovered && !openedByCommand) {
+                leaveCloseTimer.restart();
+            } else {
+                leaveCloseTimer.stop();
+            }
+        }
+    }
+    onCardHoveredChanged: {
+        if (cardHovered) {
+            leaveCloseTimer.stop();
+        } else if (open && !openedByCommand) {
+            leaveCloseTimer.restart();
         }
     }
     readonly property int activePage: islandWidget.cardContent.currentCardIndex
@@ -174,16 +194,25 @@ PlasmoidItem {
 
     // ---------- Hover Logic (KWin Script Bridge) ----------
     readonly property bool hidden: hoverLevel === 1 && !open
+    Timer {
+        id: leaveCloseTimer
+        interval: 300
+        onTriggered: if (root.open && !root.cardHovered && !root.openedByCommand) root.open = false
+    }
     Timer { 
         id: dwell
         interval: Plasmoid.configuration.dwellTimeMs || 600
-        onTriggered: if (root.hoverLevel === 3) root.open = true 
+        onTriggered: if (root.hoverLevel === 3) {
+            root.openedByCommand = false;
+            root.open = true;
+        }
     }
     onHoverLevelChanged: {
-        if (hoverLevel === 3) { if (!open) dwell.restart(); }
-        else if (hoverLevel === 1) { dwell.stop(); open = false; }
-        else if (hoverLevel === 2) { if (!open) dwell.stop(); }
-        else { dwell.stop(); open = false; }
+        if (hoverLevel === 3) {
+            if (!open) dwell.restart();
+        } else {
+            dwell.stop();
+        }
     }
 
     // ---------- Hardware Sensors (ksystemstats) ----------
@@ -325,6 +354,7 @@ PlasmoidItem {
             root.open = false;
         } else {
             islandWidget.cardContent.currentCardIndex = tabIdx;
+            root.openedByCommand = true;
             root.open = true;
         }
     }
@@ -332,8 +362,28 @@ PlasmoidItem {
     Window {
         id: overlay
         title: "Virtual Notch Capsule"
-        width: Math.ceil(Math.max(islandWidget.width, islandWidget.targetWidth)) + 2 * root.fillet + 2
-        height: Math.ceil(Math.max(islandWidget.height, islandWidget.targetHeight)) + 2
+        readonly property int neededWidth: Math.ceil(Math.max(islandWidget.width, islandWidget.targetWidth)) + 2 * root.fillet + 2
+        readonly property int neededHeight: Math.ceil(Math.max(islandWidget.height, islandWidget.targetHeight)) + 2
+        property int settledWidth: neededWidth
+        property int settledHeight: neededHeight
+        onNeededWidthChanged: {
+            if (neededWidth > settledWidth) settledWidth = neededWidth;
+            if (neededWidth !== settledWidth) shrinkWindowTimer.restart();
+        }
+        onNeededHeightChanged: {
+            if (neededHeight > settledHeight) settledHeight = neededHeight;
+            if (neededHeight !== settledHeight) shrinkWindowTimer.restart();
+        }
+        Timer {
+            id: shrinkWindowTimer
+            interval: Math.max(80, root.motionMorph + 60)
+            onTriggered: {
+                overlay.settledWidth = overlay.neededWidth;
+                overlay.settledHeight = overlay.neededHeight;
+            }
+        }
+        width: settledWidth
+        height: settledHeight
         color: "transparent"
         flags: Qt.FramelessWindowHint | (root.open ? 0 : Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
         visible: true

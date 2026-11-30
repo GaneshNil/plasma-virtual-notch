@@ -8,6 +8,7 @@ Item {
     id: island
     required property var n
     property alias cardContent: card
+    readonly property bool cardHovered: isExpanded && cardHover.hovered
     Accessible.role: Accessible.Pane
     Accessible.name: "Dynamic Island" + (contextText ? ": " + contextText : "")
     readonly property bool isExpanded: n.open
@@ -36,6 +37,9 @@ Item {
         contextText.length ? Math.max(n.notchW, Math.min(n.cardW, compact.implicitWidth + 32)) : n.notchW)
     readonly property int targetHeight: isExpanded ? card.implicitHeight : n.notchH + (isActivity ? 8 : 0)
     readonly property real corner: Math.min(isExpanded ? n.cardCornerRadius : n.notchCornerRadius, height / 2, width / 2)
+    property bool tabMorphActive: false
+    onIsExpandedChanged: if (!isExpanded) tabMorphActive = false
+    onWidthChanged: if (isExpanded && !tabMorphActive && width >= Math.min(panelWidth, 380)) tabMorphActive = true
     width: targetWidth
     height: targetHeight
     y: shouldHide ? -height - 2 : 0
@@ -132,13 +136,18 @@ Item {
         StatsCard {
             id: card
             n: island.n
-            width: island.panelWidth
+            targetContentWidth: island.panelWidth
+            width: island.tabMorphActive ? Math.max(300, island.width) : island.panelWidth
             anchors.horizontalCenter: parent.horizontalCenter
-            height: implicitHeight
+            height: island.tabMorphActive ? Math.max(160, island.height) : implicitHeight
             enabled: island.isExpanded
             opacity: island.isExpanded ? 1 : 0
-            visible: opacity > 0
+            visible: island.isExpanded || opacity > 0
             Behavior on opacity { NumberAnimation { duration: n.motionPanel; easing.type: Easing.OutCubic } }
+            HoverHandler {
+                id: cardHover
+                enabled: island.isExpanded
+            }
         }
     }
     Timer {

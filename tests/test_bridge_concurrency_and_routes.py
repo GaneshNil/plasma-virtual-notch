@@ -365,6 +365,57 @@ class TestBridgeConcurrencyAndRoutes(unittest.TestCase):
         self.assertEqual(st_b0, 200)
         self.assertEqual(json.loads(body_b0)["brightness_pct"], 0)
 
+    def test_docker_status_only_running_when_desktop_or_containers_active(self):
+        """Idle dockerd with 0 containers reports stopped; active containers or Desktop report running."""
+        import socket as pysocket
+
+        def _serve_once(sock_path, body_bytes):
+            srv = pysocket.socket(pysocket.AF_UNIX, pysocket.SOCK_STREAM)
+            srv.bind(sock_path)
+            srv.listen(1)
+
+            def _accept():
+                conn, _ = srv.accept()
+                try:
+                    conn.recv(1024)
+                    conn.sendall(
+                        b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n" + body_bytes
+                    )
+                finally:
+                    conn.close()
+                    srv.close()
+
+            t = threading.Thread(target=_accept, daemon=True)
+            t.start()
+            return t
+
+        idle_sock = os.path.join(self.tmpdir.name, "idle.sock")
+        t1 = _serve_once(idle_sock, b"[]")
+        res_idle = control_bridge.check_docker_status(runtime_sockets=[("daemon", idle_sock)])
+        t1.join(timeout=2)
+        self.assertFalse(res_idle["running"])
+        self.assertEqual(res_idle["containers"], 0)
+
+        busy_sock = os.path.join(self.tmpdir.name, "busy.sock")
+        t2 = _serve_once(busy_sock, b'[{"Id":"abc"},{"Id":"def"}]')
+        res_busy = control_bridge.check_docker_status(runtime_sockets=[("daemon", busy_sock)])
+        t2.join(timeout=2)
+        self.assertTrue(res_busy["running"])
+        self.assertEqual(res_busy["containers"], 2)
+        self.assertEqual(res_busy["status"], "2 containers")
+
+        desk_sock = os.path.join(self.tmpdir.name, "desktop.sock")
+        t3 = _serve_once(desk_sock, b"[]")
+        res_desk = control_bridge.check_docker_status(runtime_sockets=[("desktop", desk_sock)])
+        t3.join(timeout=2)
+        self.assertTrue(res_desk["running"])
+        self.assertEqual(res_desk["type"], "desktop")
+
+        hdrs = {"X-VirtualNotch-Token": self.token}
+        st_th, _, body_th = self._request("GET", "/api/thermal", headers=hdrs)
+        self.assertEqual(st_th, 200)
+        self.assertIn("docker", json.loads(body_th))
+
 
 if __name__ == "__main__":
     unittest.main()
