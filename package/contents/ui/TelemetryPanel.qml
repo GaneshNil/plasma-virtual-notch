@@ -23,35 +23,99 @@ ColumnLayout {
         font.pixelSize: 13
         textFormat: Text.PlainText
     }
-    component Metric: ColumnLayout {
+    component Metric: Rectangle {
+        id: metricCard
         required property string label
         required property var thermal
         required property var load
         property bool sleeping: false
         property string thermalState: ""
-        spacing: 2
+        readonly property bool hasLoad: !sleeping && panel.available(load)
+        readonly property real loadFraction: hasLoad ? Math.max(0, Math.min(1, load / 100)) : 0
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        Caption { text: label }
-        Text {
-            text: sleeping ? "Idle" : panel.available(thermal) && thermal > 0 ? Math.round(thermal) + "°" : "—"
-            color: panel.n.cText
-            font.pixelSize: 40
-            font.weight: Font.Light
-            font.family: panel.n.monoFont
-            Accessible.name: sleeping ? label + " sleeping, low power"
-                           : text === "—" ? label + " temperature unavailable"
-                           : label + " temperature " + Math.round(thermal) + " degrees Celsius"
+        implicitHeight: metricLayout.implicitHeight + 24
+        radius: 12
+        color: panel.n.cSurface
+        Accessible.role: Accessible.StaticText
+        Accessible.name: (sleeping ? label + " sleeping, low power"
+                        : (!panel.available(thermal) || thermal <= 0) ? label + " temperature unavailable"
+                        : label + " temperature " + Math.round(thermal) + " degrees Celsius")
+                        + (hasLoad ? ", " + Math.round(load) + "% load" : "")
+                        + (thermalState.length > 0 ? ", " + thermalState : "")
+        ColumnLayout {
+            id: metricLayout
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 6
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Caption { text: metricCard.label; Layout.fillWidth: true; Accessible.ignored: true }
+                Text {
+                    visible: metricCard.hasLoad
+                    text: Math.round(metricCard.load) + "%"
+                    color: panel.n.loadColor(metricCard.load)
+                    font.family: panel.n.monoFont
+                    font.pixelSize: 15
+                    font.weight: Font.DemiBold
+                    textFormat: Text.PlainText
+                    Accessible.ignored: true
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Text {
+                    text: metricCard.sleeping ? "Idle" : panel.available(metricCard.thermal) && metricCard.thermal > 0 ? Math.round(metricCard.thermal) + "°" : "—"
+                    color: panel.n.cText
+                    font.pixelSize: 36
+                    font.weight: Font.Light
+                    font.family: panel.n.monoFont
+                    Accessible.ignored: true
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 5
+                    Caption {
+                        Layout.fillWidth: true
+                        text: metricCard.sleeping ? "Low power"
+                              : metricCard.thermalState.length > 0 ? metricCard.thermalState
+                              : (!panel.available(metricCard.thermal) || metricCard.thermal <= 0) ? "No thermal"
+                              : "Active"
+                        color: metricCard.sleeping ? panel.n.cDim
+                               : metricCard.thermalState === "Critical" ? panel.n.cHot
+                               : metricCard.thermalState === "Elevated" ? panel.n.cWarn
+                               : panel.n.cDim
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                        Accessible.ignored: true
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 6
+                        radius: 3
+                        visible: metricCard.hasLoad
+                        color: panel.n.cRaised
+                        Accessible.ignored: true
+                        Rectangle {
+                            width: Math.max(metricCard.loadFraction > 0 ? 6 : 0, parent.width * metricCard.loadFraction)
+                            height: parent.height
+                            radius: parent.radius
+                            color: panel.n.loadColor(metricCard.load)
+                            Behavior on width { NumberAnimation { duration: panel.n.motionPanel; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+            }
         }
-        Caption { text: sleeping ? "Low power" : panel.available(load) ? Math.round(load) + "% load" : "Load unavailable" }
-        Caption { visible: !sleeping && (thermalState.length > 0 || !panel.available(thermal) || thermal <= 0); text: thermalState || "No thermal reading"; color: thermalState === "Critical" ? panel.n.cHot : thermalState === "Elevated" ? panel.n.cWarn : panel.n.cDim; font.pixelSize: 12 }
     }
     RowLayout {
         Layout.fillWidth: true
         visible: panel.n.enableSystemMonitor !== false
-        spacing: 18
+        spacing: 10
         Metric { label: "CPU"; thermalState: panel.n.cpuThermalState || ""; thermal: panel.n.v_cpuTemp; load: panel.n.v_cpuUse }
-        Rectangle { Layout.fillHeight: true; implicitWidth: 1; color: panel.n.cRaised; Accessible.ignored: true }
         Metric { label: "GPU"; sleeping: !!panel.n.gpuSleeping; thermal: panel.n.hasGpu ? panel.n.v_gpuTemp : null; load: panel.n.hasGpu ? panel.n.v_gpuUse : null }
     }
     Caption { visible: panel.n.enableSystemMonitor === false; text: "System monitoring is disabled." }
