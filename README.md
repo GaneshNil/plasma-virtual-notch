@@ -32,7 +32,7 @@ The notch automatically adapts to system activity while remaining unobtrusive du
 
 Originally created by [@wnibraj](https://github.com/wnibraj), this extended implementation by [@GaneshNil](https://github.com/GaneshNil) focuses on transforming the original virtual notch into a modular Dynamic Island and native KDE system control center, with additional emphasis on security, accessibility, performance and maintainability.
 
-This repository is an extended fork of the original Virtual Notch project. Development changes are available on the `fix/production-readiness` branch.
+This repository is an extended fork of the original Virtual Notch project, with all verified features and improvements consolidated on the `main` branch.
 
 ## Preview
 
@@ -176,9 +176,10 @@ Package names may vary between Linux distributions.
 ```bash
 git clone https://github.com/GaneshNil/plasma-virtual-notch.git
 cd plasma-virtual-notch
+./install.sh
 ```
 
-*(To install directly from the development branch, clone with `--branch fix/production-readiness`.)*
+Or run Steps 2 and 3 below to verify your Wayland session before installing.
 
 ### Step 2 — Verify your desktop session
 
@@ -504,12 +505,12 @@ Review the script if you need to preserve existing widget preferences.
 
 ### Original creator
 
-- **[wnibraj](https://github.com/wnibraj)** — Creator of the original Plasma Virtual Notch project, including the foundational Wayland overlay, virtual notch interaction, media indicators, microphone activity indicators and system monitoring experience.
+- **[wnibraj](https://github.com/wnibraj) — Original creator**: Creator of the original Plasma Virtual Notch project, including the foundational Wayland overlay, virtual notch interaction, media indicators, microphone activity indicators and system monitoring experience.
 - Original repository: [wnibraj/plasma-virtual-notch](https://github.com/wnibraj/plasma-virtual-notch)
 
 ### Extended implementation and open-source contributions
 
-- **[Ganesh Nil — @GaneshNil](https://github.com/GaneshNil)** — Contributed to the evolution of the original Virtual Notch into a modular Dynamic Island and native KDE system control center.
+- **[Ganesh Nil (@GaneshNil)](https://github.com/GaneshNil) — Open-source contributor and extended implementation developer**: Contributed to the evolution of the original Virtual Notch into a modular Dynamic Island and native KDE system control center.
 
 ### Major contributions
 
@@ -529,10 +530,10 @@ Review the script if you need to preserve existing widget preferences.
 | Deployment | Improved installation preflight, service management and rollback mechanisms |
 | Documentation | Expanded project documentation and visual demonstration assets |
 
-Contribution development is available on:
+Permanent history and upstream comparison links:
 
-- [fix/production-readiness](https://github.com/GaneshNil/plasma-virtual-notch/tree/fix/production-readiness)
-- [View contribution branch changes](https://github.com/GaneshNil/plasma-virtual-notch/compare/main...fix/production-readiness)
+- [Compare fork `main` against upstream `wnibraj:main`](https://github.com/wnibraj/plasma-virtual-notch/compare/main...GaneshNil:plasma-virtual-notch:main)
+- Milestone commits: [`94675ad`](https://github.com/GaneshNil/plasma-virtual-notch/commit/94675ad) (Adaptive Liquid redesign & tests), [`54da2a2`](https://github.com/GaneshNil/plasma-virtual-notch/commit/54da2a2) (hover/Docker/morph fixes), [`f915e6e`](https://github.com/GaneshNil/plasma-virtual-notch/commit/f915e6e) (Stats layout), [`abcf224`](https://github.com/GaneshNil/plasma-virtual-notch/commit/abcf224) (README screenshots)
 
 These contributions build on the original project and do not replace the original author's attribution.
 
