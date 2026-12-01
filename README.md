@@ -12,9 +12,11 @@ It never gets in your way. Clicks go straight through it, and it **slides out of
 | **Music playing:** live equalizer, pink rim | ![music](docs/screenshots/notch-music.png) |
 | **Mic in use:** pulsing orange mic + app name | ![mic](docs/screenshots/notch-mic.png) |
 
-**Stats card:** push your mouse to the top edge above the notch and hold it there.
+**Expanded Dynamic Island:** push your mouse to the top edge above the notch and hold it there.
 
-![stats card](docs/screenshots/notch-card.png)
+| Stats | Media | Controls |
+|---|---|---|
+| ![stats card](docs/screenshots/notch-card.png) | ![media card](docs/screenshots/notch-media.png) | ![controls card](docs/screenshots/notch-controls.png) |
 
 > The screenshots and the GIF are rendered from the widget's own QML with sample data (`tools/render-screenshots.sh`, `tools/render-demo-gif.sh`), so they match the real thing.
 
