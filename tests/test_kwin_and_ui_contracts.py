@@ -183,6 +183,8 @@ class TestQmlUiAndSchemaContracts(unittest.TestCase):
         media = self._read_ui("MediaPanel.qml")
         self.assertIn("live: true", media)
         self.assertIn("if (width <= 0 || height <= 0) return", media)
+        self.assertIn('textRole: "identity"', media)
+        self.assertNotIn('textRole: "display"', media)
 
     def test_module_lifecycle_and_null_guards(self):
         """Modules honor null safety and clear queued events when disabled."""

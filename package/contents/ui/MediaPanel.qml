@@ -33,13 +33,86 @@ ColumnLayout {
         onTriggered: panel.refreshPosition()
     }
     Controls.ComboBox {
+        id: playerCombo
+        objectName: "mediaPlayerSelector"
         Layout.fillWidth: true
+        implicitHeight: 34
+        leftPadding: 12
+        rightPadding: 28
         visible: count > 2
         model: panel.media ? panel.media.players : null
-        textRole: "display"
+        textRole: "identity"
         currentIndex: panel.media ? panel.media.players.currentIndex : -1
         Accessible.name: "Media player"
         onActivated: index => panel.media.players.currentIndex = index
+        contentItem: Text {
+            text: playerCombo.displayText || (panel.player && panel.player.identity ? panel.player.identity : "Active player")
+            textFormat: Text.PlainText
+            font.pixelSize: 13
+            color: panel.n.cText
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            function positionToRectangle() { return Qt.rect(0, 0, 0, height) }
+        }
+        indicator: Kirigami.Icon {
+            x: playerCombo.width - width - 10
+            y: (playerCombo.height - height) / 2
+            width: 14
+            height: 14
+            source: Qt.resolvedUrl("icons/arrow-down-symbolic.svg")
+            isMask: true
+            color: panel.n.cDim
+        }
+        background: Rectangle {
+            radius: 10
+            color: playerCombo.down || playerCombo.hovered || playerCombo.visualFocus ? panel.n.cRaised : panel.n.cSurface
+            Behavior on color { ColorAnimation { duration: panel.n.motionFast; easing.type: Easing.OutCubic } }
+            border.width: playerCombo.visualFocus ? 2 : 1
+            border.color: playerCombo.visualFocus ? panel.viewAccent : panel.n.cRaised
+        }
+        delegate: Controls.ItemDelegate {
+            required property int index
+            required property var model
+            width: ListView.view ? ListView.view.width : Math.max(playerCombo.width - 8, 160)
+            implicitHeight: 34
+            leftPadding: 10
+            rightPadding: 10
+            highlighted: playerCombo.highlightedIndex === index
+            contentItem: Text {
+                readonly property string playerName: (model && model.identity) ? model.identity
+                    : (model && model.desktopEntry) ? model.desktopEntry
+                    : (model && model.isMultiplexer) ? "Automatic (Active player)" : "Media player"
+                readonly property string trackHint: (model && !model.isMultiplexer && model.track) ? " · " + model.track : ""
+                text: playerName + trackHint
+                textFormat: Text.PlainText
+                font.pixelSize: 13
+                font.weight: playerCombo.currentIndex === index ? Font.DemiBold : Font.Normal
+                color: playerCombo.currentIndex === index ? panel.viewAccent : panel.n.cText
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+            }
+            background: Rectangle {
+                radius: 6
+                color: highlighted ? panel.n.cRaised : "transparent"
+            }
+        }
+        popup: Controls.Popup {
+            y: playerCombo.height + 4
+            width: playerCombo.width
+            padding: 4
+            contentItem: ListView {
+                clip: true
+                implicitHeight: Math.min(contentHeight, 180)
+                model: playerCombo.popup.visible ? playerCombo.delegateModel : null
+                currentIndex: playerCombo.highlightedIndex
+            }
+            background: Rectangle {
+                radius: 10
+                color: panel.n.cSurface
+                border.width: 1
+                border.color: panel.n.cRaised
+            }
+        }
     }
     RowLayout {
         Layout.fillWidth: true
