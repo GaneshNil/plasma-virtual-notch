@@ -11,3 +11,4 @@ __pycache__/
 # local build or render scratch
 build/
 *.log
+docs/audit/
