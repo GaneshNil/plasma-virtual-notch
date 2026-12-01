@@ -95,13 +95,17 @@ There are two small pieces:
 
 ```
 package/contents/ui/
-  main.qml        state: mic detection, media, sensors, hover logic, overlay window
-  Island.qml      the visuals: notch shape, rim/glow, collapsed + expanded layouts
-  StatsCard.qml   the expanded card
-  StatRow.qml     one row of the card
-  Equalizer.qml   the animated music bars
+  main.qml            state: modules, sensors, hover logic, overlay window
+  Island.qml          notch shape, rim/glow, collapsed + expanded layouts
+  StatsCard.qml       tabbed expanded card container
+  TelemetryPanel.qml  CPU/GPU cards, memory, SSD, fan, battery, Docker stats
+  MediaPanel.qml      MPRIS player, artwork accents, wavy seek bar
+  ControlsPanel.qml   Wi-Fi, Bluetooth, audio, brightness, power, DND, clipboard
+  WallpaperCard.qml   wallpaper gallery, folder picker, transition effects
+  Equalizer.qml       animated music bars
 kwin-script/contents/code/main.js   cursor-zone detector
-tools/          offscreen renderers for the screenshots and the demo GIF
+backend/control_bridge.py           hardened loopback D-Bus bridge service
+tools/              offscreen renderers for the screenshots and the demo GIF
 ```
 
 ## Customizing
@@ -126,6 +130,16 @@ The notch makes no network requests unless you set a city. When you do, it sends
 - **"Your widgets are locked".** Right-click the desktop, choose *Unlock Widgets*, and re-run the installer.
 
 **Known limitation:** the notch is designed for a single screen and appears on the primary display.
+
+## Contributions
+
+Originally created by [@wnibraj](https://github.com/wnibraj).
+
+### Contributors
+
+- **[@GaneshNil](https://github.com/GaneshNil)** — Dynamic Island 4-tab redesign (**Stats**, **Media**, **Controls**, **Wallpapers**), native KDE control center & hardened loopback D-Bus bridge (`backend/control_bridge.py`), artwork-adaptive accents & wavy media progress bar, wallpaper gallery with transition effects, Wayland LayerShell hover/morph smoothing, and automated test suite.
+
+Contributions are welcome! Fork the repository, create a feature branch, run `pytest -v`, and open a Pull Request.
 
 ## License
 
